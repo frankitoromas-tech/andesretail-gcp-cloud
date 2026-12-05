@@ -1,0 +1,27 @@
+{
+  "displayName": "AndesRetail - Alerta Saturación CPU > 70% (MIG)",
+  "documentation": {
+    "content": "La utilización promedio de CPU en el Managed Instance Group mig-andesretail-web superó el 70% durante 2 minutos. Revisar autoescalado en Cloud Monitoring.",
+    "mimeType": "text/markdown"
+  },
+  "conditions": [
+    {
+      "displayName": "Promedio CPU MIG > 70%",
+      "conditionThreshold": {
+        "filter": "metric.type=\"compute.googleapis.com/instance/cpu/utilization\" resource.type=\"gce_instance\" metric.label.instance_name=starts_with(\"mig-andesretail-web\")",
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 0.70,
+        "duration": "120s",
+        "aggregations": [
+          {
+            "alignmentPeriod": "60s",
+            "perSeriesAligner": "ALIGN_MEAN",
+            "crossSeriesReducer": "REDUCE_MEAN"
+          }
+        ]
+      }
+    }
+  ],
+  "combiner": "OR",
+  "enabled": true
+}

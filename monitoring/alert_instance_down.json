@@ -1,0 +1,27 @@
+{
+  "displayName": "AndesRetail - Alerta Caída de Instancias (MIG < 2)",
+  "documentation": {
+    "content": "El Managed Instance Group mig-andesretail-web tiene menos de 2 instancias activas. Revisar Compute Engine y Health Checks.",
+    "mimeType": "text/markdown"
+  },
+  "conditions": [
+    {
+      "displayName": "Instancias activas en mig-andesretail-web < 2",
+      "conditionThreshold": {
+        "filter": "metric.type=\"compute.googleapis.com/instance_group/size\" resource.type=\"instance_group\" resource.label.instance_group_name=\"mig-andesretail-web\"",
+        "comparison": "COMPARISON_LT",
+        "thresholdValue": 2,
+        "duration": "60s",
+        "aggregations": [
+          {
+            "alignmentPeriod": "60s",
+            "perSeriesAligner": "ALIGN_MEAN",
+            "crossSeriesReducer": "REDUCE_SUM"
+          }
+        ]
+      }
+    }
+  ],
+  "combiner": "OR",
+  "enabled": true
+}

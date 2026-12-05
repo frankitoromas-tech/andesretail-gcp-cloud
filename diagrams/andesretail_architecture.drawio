@@ -1,0 +1,134 @@
+<mxfile host="app.diagrams.net" modified="2026-12-02T09:10:00.000Z" agent="Antigravity" version="24.7.17">
+  <diagram id="andesretail-gcp" name="Arquitectura AndesRetail GCP">
+    <mxGraphModel dx="1420" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="850" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Proyecto GCP -->
+        <mxCell id="proj_box" value="Google Cloud Platform — Proyecto: andesretail-prod (Región: us-central1)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fillColor=#F8FAFC;strokeColor=#4285F4;strokeWidth=2;fontStyle=1;fontSize=13;fontColor=#1E3A8A;" vertex="1" parent="1">
+          <mxGeometry x="220" y="30" width="1140" height="780" as="geometry" />
+        </mxCell>
+
+        <!-- Usuarios Finales -->
+        <mxCell id="users" value="Usuarios Finales&#xa;(Tráfico Web Cyber Days)" style="shape=mxgraph.gcp2.users;fillColor=#4285F4;strokeColor=none;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="55" y="250" width="72" height="62" as="geometry" />
+        </mxCell>
+
+        <!-- Admin IAP -->
+        <mxCell id="admin_iap" value="Admin / DevOps&#xa;(SSH vía IAP 35.235.240.0/20)" style="shape=mxgraph.gcp2.admin;fillColor=#F59E0B;strokeColor=none;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="55" y="470" width="72" height="62" as="geometry" />
+        </mxCell>
+
+        <!-- Cloud Load Balancing -->
+        <mxCell id="lb" value="Global HTTP(S)&#xa;Load Balancer&#xa;(Anycast IP :80)" style="shape=mxgraph.gcp2.cloud_load_balancing;fillColor=#4285F4;strokeColor=none;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="260" y="250" width="72" height="64" as="geometry" />
+        </mxCell>
+
+        <!-- VPC Custom -->
+        <mxCell id="vpc_box" value="VPC Personalizada: vpc-andesretail-prod (Modo Custom)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fillColor=#FFFFFF;strokeColor=#0F9D58;strokeWidth=2;dashed=1;fontStyle=1;fontSize=12;fontColor=#065F46;" vertex="1" parent="1">
+          <mxGeometry x="400" y="80" width="660" height="530" as="geometry" />
+        </mxCell>
+
+        <!-- Subred Publica / Borde -->
+        <mxCell id="sub_pub" value="Subred Pública / Borde: subnet-public-edge (10.10.1.0/24)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fillColor=#ECFDF5;strokeColor=#10B981;fontStyle=1;fontSize=11;fontColor=#065F46;" vertex="1" parent="1">
+          <mxGeometry x="425" y="125" width="610" height="110" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cloud_nat" value="Cloud Router + Cloud NAT&#xa;(nat-andesretail-prod)" style="shape=mxgraph.gcp2.cloud_nat;fillColor=#10B981;strokeColor=none;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontStyle=1;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="500" y="158" width="56" height="46" as="geometry" />
+        </mxCell>
+
+        <mxCell id="firewall" value="Firewall VPC Restrictivo&#xa;(Allow LB:8080, IAP:22 · Deny 0.0.0.0/0:22)" style="shape=mxgraph.gcp2.cloud_firewall_rules;fillColor=#EF4444;strokeColor=none;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontStyle=1;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="815" y="158" width="56" height="46" as="geometry" />
+        </mxCell>
+
+        <!-- Subred Privada App -->
+        <mxCell id="sub_priv" value="Subred Privada: subnet-private-app (10.10.2.0/24 · Private Google Access)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fillColor=#EFF6FF;strokeColor=#3B82F6;fontStyle=1;fontSize=11;fontColor=#1E40AF;" vertex="1" parent="1">
+          <mxGeometry x="425" y="255" width="610" height="335" as="geometry" />
+        </mxCell>
+
+        <!-- MIG -->
+        <mxCell id="mig_box" value="Compute Engine · Managed Instance Group (mig-andesretail-web) | Autoescalado CPU &gt; 70% (Min 2 — Max 6)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fillColor=#FFFFFF;strokeColor=#4285F4;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#1D4ED8;" vertex="1" parent="1">
+          <mxGeometry x="445" y="295" width="570" height="190" as="geometry" />
+        </mxCell>
+
+        <!-- Zona A -->
+        <mxCell id="zone_a" value="us-central1-a" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#F8FAFC;strokeColor=#94A3B8;dashed=1;fontStyle=1;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="465" y="335" width="160" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="vm_a" value="VM e2-micro&#xa;AndesRetail (:8080)&#xa;Sin IP Pública" style="shape=mxgraph.gcp2.compute_engine;fillColor=#4285F4;strokeColor=none;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="519" y="365" width="52" height="46" as="geometry" />
+        </mxCell>
+
+        <!-- Zona B -->
+        <mxCell id="zone_b" value="us-central1-b" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#F8FAFC;strokeColor=#94A3B8;dashed=1;fontStyle=1;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="650" y="335" width="160" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="vm_b" value="VM e2-micro&#xa;AndesRetail (:8080)&#xa;Sin IP Pública" style="shape=mxgraph.gcp2.compute_engine;fillColor=#4285F4;strokeColor=none;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="704" y="365" width="52" height="46" as="geometry" />
+        </mxCell>
+
+        <!-- Zona C -->
+        <mxCell id="zone_c" value="us-central1-c (Autoescalado)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#FFFBEB;strokeColor=#F59E0B;dashed=1;fontStyle=1;fontSize=10;fontColor=#B45309;" vertex="1" parent="1">
+          <mxGeometry x="835" y="335" width="160" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="vm_c" value="VM e2-micro (+N)&#xa;Escala Cyber Days&#xa;CPU &gt; 70%" style="shape=mxgraph.gcp2.compute_engine;fillColor=#F59E0B;strokeColor=none;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="889" y="365" width="52" height="46" as="geometry" />
+        </mxCell>
+
+        <!-- Private Service Access -->
+        <mxCell id="psa" value="Private Service Access (VPC Peering Interno · Tráfico Privado hacia Cloud SQL)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;fontStyle=1;fontSize=10.5;" vertex="1" parent="1">
+          <mxGeometry x="445" y="505" width="570" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Servicios Gestionados Derecha -->
+        <mxCell id="cloud_sql" value="Cloud SQL (MySQL 8.0)&#xa;sql-andesretail-prod&#xa;Solo IP Privada + Backups 03:00" style="shape=mxgraph.gcp2.cloud_sql;fillColor=#4285F4;strokeColor=none;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1155" y="290" width="68" height="64" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cloud_storage" value="Cloud Storage&#xa;andesretail-assets&#xa;Activos Estáticos + Backups" style="shape=mxgraph.gcp2.cloud_storage;fillColor=#0F9D58;strokeColor=none;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1155" y="470" width="68" height="58" as="geometry" />
+        </mxCell>
+
+        <!-- Gobernanza y Observabilidad Abajo -->
+        <mxCell id="iam_box" value="Cloud IAM (Roles Personalizados / Mínimo Privilegio)&#xa;Admin Red · Desarrollador · Auditor · sa-andesretail-web" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#F59E0B;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#92400E;" vertex="1" parent="1">
+          <mxGeometry x="400" y="640" width="320" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="iam_icon" value="" style="shape=mxgraph.gcp2.cloud_iam;fillColor=#F59E0B;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="536" y="650" width="44" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mon_box" value="Cloud Monitoring &amp; Logging&#xa;Dashboard Producción + Alertas CPU &gt; 70% y Caída de Instancias" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#166534;" vertex="1" parent="1">
+          <mxGeometry x="740" y="640" width="320" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="mon_icon" value="" style="shape=mxgraph.gcp2.cloud_monitoring;fillColor=#16A34A;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="878" y="650" width="44" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- Conexiones -->
+        <mxCell id="e_user_lb" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1A73E8;strokeWidth=2;" edge="1" parent="1" source="users" target="lb">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_lb_mig" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1A73E8;strokeWidth=2;" edge="1" parent="1" source="lb" target="mig_box">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_iap_mig" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#D97706;strokeWidth=1.5;dashed=1;" edge="1" parent="1" source="admin_iap" target="mig_box">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_mig_psa" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1A73E8;strokeWidth=2;" edge="1" parent="1" source="mig_box" target="psa">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_psa_sql" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1A73E8;strokeWidth=2;" edge="1" parent="1" source="psa" target="cloud_sql">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_mig_gcs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0F9D58;strokeWidth=2;" edge="1" parent="1" source="mig_box" target="cloud_storage">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_mig_nat" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#10B981;strokeWidth=1.5;dashed=1;" edge="1" parent="1" source="mig_box" target="cloud_nat">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
