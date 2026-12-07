@@ -8,8 +8,8 @@ Proyecto integrador de migración y modernización de infraestructura *On-Premis
 | **Curso** | Servicios Cloud |
 | **Sección** | 43638 — Virtual en vivo |
 | **Docente** | Christian Alonso Vega Cervantes |
-| **Estudiante** | Frank Emiliano Vargas Huamán (`U23243651` · `U23243651@utp.edu.pe`) |
-| **Modalidad** | Individual |
+| **Estudiantes** | Frank Emiliano Vargas Huamán (`U23243651` · `U23243651@utp.edu.pe`)<br>Maricielo Yuriko Caballero Tirado (`U22241033` · `U22241033@utp.edu.pe`)<br>Josue Fernando Ccama Tacanahui (`U24263245`) |
+| **Modalidad** | Grupal (3 integrantes) |
 
 ---
 
@@ -23,7 +23,9 @@ La infraestructura diseñada traslada la plataforma a **GCP (`us-central1`)** co
 - **Cómputo elástico y balanceo:** Grupo de Instancias Administradas regional (`mig-andesretail-web`, plantilla `tpl-andesretail-web-v1` en Debian 12, `e2-micro`, `--no-address`) distribuido entre `us-central1-a`, `us-central1-b` y `us-central1-c`, con mínimo 2 y máximo 6 réplicas, autoescalado al superar **70 % de CPU** (*cool-down* de 90 s) y *health check* HTTP (`/health`) detrás de un Global External HTTP Load Balancer (`fr-andesretail-http`).
 - **Persistencia gestionada:** Cloud SQL MySQL 8.0 (`sql-andesretail-prod`, `db-f1-micro` en despliegue de prueba) conectado por *Private Service Access* (`/16` `peering-andesretail-sql`) sin IP pública (`--no-assign-ip`), respaldos diarios a las `03:00` y *binary logging*, junto a un bucket Cloud Storage (`andesretail-assets-<PROJECT_ID>`) con versionado y *Uniform Bucket-Level Access*.
 - **Gobierno IAM y observabilidad:** Tres roles personalizados de mínimo privilegio (`andesretailNetworkAdmin`, `andesretailDeveloper`, `andesretailAuditor`), cuenta de servicio de ejecución `sa-andesretail-web`, tablero personalizado en Cloud Monitoring, *Uptime Check* cada 60 s y dos alertas activas (CPU > 70 % e instancias < 2) notificadas por correo.
-- **Optimización FinOps:** En la simulación de producción (`us-central1`), el uso de *Committed Use Discounts* (CUDs a 1 año), apagado programado en desarrollo y reglas *Lifecycle* hacia Nearline reduce el costo mensual estimado de **$341,96 USD** (*On-Demand*) a **$256,25 USD** (**25,1 %** de ahorro neto; detalle en [docs/Informe_Tecnico_AndesRetail_GCP.pdf](docs/Informe_Tecnico_AndesRetail_GCP.pdf)).
+- **Optimización FinOps:** En la cotización oficial verificada en vivo con **Google Cloud Pricing Calculator** (`us-central1`), la aplicación de *Committed Use Discounts* (CUDs a 1 año en Compute Engine y Cloud SQL), programación horaria en Dev/QA (`240 h/mes`) y reglas *Lifecycle* hacia Nearline reduce el costo mensual de **$268,51 USD/mes** (*On-Demand*) a **$191,24 USD/mes** optimizado, generando un ahorro neto de **$77,27 USD/mes** (**28,8 %**; gasto anual optimizado de **$2.294,88 USD/año**; detalle en [docs/Informe_Tecnico_AndesRetail_GCP.pdf](docs/Informe_Tecnico_AndesRetail_GCP.pdf) y captura en [docs/evidencia_pricing_calculator.png](docs/evidencia_pricing_calculator.png)):
+  - Resumen oficial: [Google Cloud Pricing Calculator — Estimate Summary](https://cloud.google.com/products/calculator/estimate-preview/CiQ5ZmIwYjNmZS03OGZkLTQ5NmEtOWMzYy0zYTlhN2QwMGQwYWIQAQ%3D%3D)
+  - Calculadora interactiva: [Google Cloud Pricing Calculator — Interactive Link](https://cloud.google.com/products/calculator?dl=CjhDaVE1Wm1Jd1lqTm1aUzAzT0daa0xUUTVObUV0T1dNell5MHpZVGxoTjJRd01HUXdZV0lRQVE9PRAOGiQ1MEQ2OTE1NC02MTNFLTRCQjAtQUVEQS0zRDU5OTBGRUI2ODg)
 
 ---
 
@@ -35,6 +37,9 @@ La infraestructura diseñada traslada la plataforma a **GCP (`us-central1`)** co
 ### Seguridad Perimetral (Firewall) y Segregación en Cloud IAM
 ![Seguridad Firewall e IAM](diagrams/andesretail_security_iam.png)
 
+### Evidencia Oficial en Google Cloud Pricing Calculator (`us-central1`)
+![Evidencia GCP Pricing Calculator](docs/evidencia_pricing_calculator.png)
+
 ---
 
 ## Estructura del Repositorio
@@ -44,7 +49,7 @@ La infraestructura diseñada traslada la plataforma a **GCP (`us-central1`)** co
 | `app/` | Servicio web en Python (`app/server.py`) con catálogo conectado a Cloud SQL, verificación de Cloud Storage y endpoints `/`, `/health`, `/api/catalog` y `/stress`. |
 | `deploy/` | Scripts Bash por fases (`00_env.sh`, `01_fase1_gobernanza.sh` a `04_fase4_iam_monitoring.sh`), orquestador (`deploy_gcp.sh`), prueba de estrés (`stress_test.sh`) y limpieza (`cleanup_gcp.sh`). |
 | `diagrams/` | Diagramas exportados en PNG y SVG (`andesretail_architecture.*`, `andesretail_security_iam.*`), fuente editable (`andesretail_architecture.drawio`) y generador (`build_diagram.py`). |
-| `docs/` | Guía original del curso (`Guia_Proyecto_Servicios_Cloud.pdf`), informe técnico final APA 7 (`Informe_Tecnico_AndesRetail_GCP.pdf`), generador (`build_report.py`), logo institucional (`logo_utp.svg`) y guion de demo (`Guion_Video_Demo_GCP.md`). |
+| `docs/` | Guía original del curso (`Guia_Proyecto_Servicios_Cloud.pdf`), informe técnico final APA 7 (`Informe_Tecnico_AndesRetail_GCP.pdf`), generador (`build_report.py`), logo institucional (`logo_utp.svg`), evidencia oficial de costos (`evidencia_pricing_calculator.png`) y guion de demo (`Guion_Video_Demo_GCP.md`). |
 | `monitoring/` | Definiciones JSON para Cloud Monitoring: tablero operativo (`dashboard.json`) y políticas de alerta (`alert_cpu_high.json`, `alert_instance_down.json`). |
 
 ---
@@ -112,6 +117,7 @@ chmod +x deploy/*.sh
 | Código de aplicación e infraestructura (`app/`, `deploy/`, `monitoring/`) | Completado localmente | Servicio web en Python, scripts declarativos por fase, prueba de estrés y definiciones JSON de monitoreo listos para ejecutar. |
 | Diagramas oficiales (`diagrams/`) | Completado localmente | Topología GCP y matriz Firewall/IAM en `.png`, `.svg` y fuente `.drawio`. |
 | Informe Técnico de Arquitectura (`docs/Informe_Tecnico_AndesRetail_GCP.pdf`) | Completado localmente | Documento APA 7 de 10 páginas con análisis, tablas de red/firewall/IAM y comparativa FinOps. |
-| Guion de demostración (`docs/Guion_Video_Demo_GCP.md`) | Completado localmente | Secuencia cronometrada de 5 escenas para sustentación individual (5–7 min). |
+| Guion de demostración (`docs/Guion_Video_Demo_GCP.md`) | Completado localmente | Secuencia cronometrada de 5 escenas para sustentación grupal de 3 integrantes (5–7 min). |
+| Evidencia y cotización oficial en GCP Pricing Calculator (`docs/evidencia_pricing_calculator.png`) | Completado | Cotización en vivo verificada en `us-central1` (`$268,51 USD/mes` On-Demand vs. `$191,24 USD/mes` optimizado; ahorro de `$77,27 USD/mes` / `28,8 %`, `$2.294,88 USD/año`) con [resumen oficial](https://cloud.google.com/products/calculator/estimate-preview/CiQ5ZmIwYjNmZS03OGZkLTQ5NmEtOWMzYy0zYTlhN2QwMGQwYWIQAQ%3D%3D) y [calculadora interactiva](https://cloud.google.com/products/calculator?dl=CjhDaVE1Wm1Jd1lqTm1aUzAzT0daa0xUUTVObUV0T1dNell5MHpZVGxoTjJRd01HUXdZV0lRQVE9PRAOGiQ1MEQ2OTE1NC02MTNFLTRCQjAtQUVEQS0zRDU5OTBGRUI2ODg). |
 | Despliegue real y prueba de estrés en GCP | Pendiente | Requiere vincular una cuenta de facturación o créditos activos en GCP y ejecutar `01_fase1_gobernanza.sh` a `04_fase4_iam_monitoring.sh` + `stress_test.sh`. |
-| Evidencia en GCP Pricing Calculator y Video Demo en vivo | Pendiente | Pendiente capturar la sesión en vivo en GCP Console/Cloud Shell y confirmar la grabación final de 5–7 minutos. |
+| Video Demo en vivo en GCP Console / Cloud Shell | Pendiente | Pendiente capturar la sesión en vivo en GCP Console/Cloud Shell tras el despliegue y confirmar la grabación final de 5–7 minutos en modalidad grupal (3 integrantes). |

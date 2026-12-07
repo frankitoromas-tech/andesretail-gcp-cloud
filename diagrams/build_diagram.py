@@ -327,7 +327,7 @@ SECURITY_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720"
   <line x1="1160" y1="430" x2="1248" y2="430" stroke="#B06000" stroke-width="2.2" marker-end="url(#arr-iam)"/>
   <line x1="1160" y1="568" x2="1248" y2="568" stroke="#475569" stroke-width="2.2" marker-end="url(#arr-iam)"/>
 
-  <text x="1196" y="676" fill="#475569" font-size="12.5" text-anchor="middle">Segregación implementada en modalidad individual mediante identidades de prueba independientes</text>
+  <text x="1196" y="676" fill="#475569" font-size="12.5" text-anchor="middle">Segregación de funciones operativas entre perfiles del equipo y cuenta de servicio</text>
 </svg>"""
 
 

@@ -349,6 +349,7 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
       line-height: 1.4;
       margin: 6px 0 0 0;
       text-indent: 0;
+      overflow-wrap: anywhere;
     }}
 
     /* FIGURAS APA 7 */
@@ -373,6 +374,7 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
       text-indent: -12.7mm;
       margin: 0 0 10px 0;
       text-align: left;
+      overflow-wrap: anywhere;
     }}
   </style>
 </head>
@@ -407,16 +409,14 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
           <td class="val">2026-II · Diciembre de 2026</td>
         </tr>
         <tr>
-          <td class="lbl">Estudiante:</td>
-          <td class="val">Vargas Huamán, Frank Emiliano</td>
-          <td class="lbl">Código UTP:</td>
-          <td class="val"><code>U23243651</code></td>
+          <td class="lbl">Estudiantes:</td>
+          <td colspan="3" style="width:83%;color:#1F2937;">Vargas Huamán, Frank Emiliano (<code>U23243651</code>)<br/>Caballero Tirado, Maricielo Yuriko (<code>U22241033</code>)<br/>Ccama Tacanahui, Josue Fernando (<code>U24263245</code>)</td>
         </tr>
         <tr>
-          <td class="lbl">Correo UTP:</td>
-          <td class="val"><code>U23243651@utp.edu.pe</code></td>
+          <td class="lbl">Correos UTP:</td>
+          <td class="val"><code>U23243651@utp.edu.pe</code><br/><code>U22241033@utp.edu.pe</code></td>
           <td class="lbl">Modalidad:</td>
-          <td class="val">Individual</td>
+          <td class="val">Grupal (3 integrantes)</td>
         </tr>
         <tr>
           <td class="lbl">Sede:</td>
@@ -427,8 +427,8 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
 
     <div class="tp-author-note">
       <h3>Nota del Autor</h3>
-      <p>Informe técnico presentado como trabajo integrador final del curso de Servicios Cloud (Sección 43638) en la Universidad Tecnológica del Perú. Los scripts declarativos de infraestructura por fases, el servicio web de demostración y las definiciones de monitoreo residen en el repositorio del proyecto <code>andesretail-gcp-cloud</code>.</p>
-      <p>Correspondencia académica: <code>U23243651@utp.edu.pe</code>.</p>
+      <p>Informe técnico elaborado en modalidad grupal (3 integrantes) por Frank Emiliano Vargas Huamán (código <code>U23243651</code>), Maricielo Yuriko Caballero Tirado (código <code>U22241033</code>) y Josue Fernando Ccama Tacanahui (código <code>U24263245</code>), estudiantes de la carrera de Ingeniería de Sistemas e Informática en la Universidad Tecnológica del Perú, como trabajo integrador final del curso de Servicios Cloud (Sección 43638). Los scripts declarativos de infraestructura por fases, el servicio web de demostración y las definiciones de monitoreo residen en el repositorio del proyecto <code>andesretail-gcp-cloud</code>.</p>
+      <p>Correspondencia académica: <code>U23243651@utp.edu.pe</code>, <code>U22241033@utp.edu.pe</code>.</p>
     </div>
   </section>
 
@@ -447,7 +447,7 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
   <!-- PÁGINA 3: RESUMEN -->
   <section class="page-break">
     <h1>Resumen</h1>
-    <p class="no-indent">La empresa comercial AndesRetail S.A. enfrenta interrupciones operativas durante campañas de alta concurrencia como Cyber Days debido a las limitaciones de capacidad fija, ausencia de redundancia multizona y vulnerabilidad de respaldos en su centro de datos físico local. El presente informe técnico especifica el diseño, el aprovisionamiento por fases y la validación de una arquitectura moderna en Google Cloud Platform (GCP) dentro de la región <code>us-central1</code>. La topología propuesta emplea una red privada virtual (VPC) personalizada con subredes de borde y aplicación aisladas, enrutamiento saliente mediante Cloud NAT y reglas de firewall restrictivas que eliminan el acceso SSH directo desde Internet en favor de Identity-Aware Proxy (IAP). En la capa de cómputo y datos se implementa un Grupo de Instancias Administradas (MIG) multizona con autoescalado automático al superar el 70 % de utilización de CPU detrás de un balanceador de carga HTTP(S) global, conectado por Private Service Access a una instancia privada de Cloud SQL (MySQL 8.0) y a Cloud Storage con versionado. Asimismo, se definen tres roles personalizados en Cloud IAM bajo el principio de mínimo privilegio, paneles y alertas activas en Cloud Monitoring, y una estrategia FinOps basada en descuentos por uso comprometido que reduce el gasto mensual proyectado en un 25,1 %.</p>
+    <p class="no-indent">La empresa comercial AndesRetail S.A. enfrenta interrupciones operativas durante campañas de alta concurrencia como Cyber Days debido a las limitaciones de capacidad fija, ausencia de redundancia multizona y vulnerabilidad de respaldos en su centro de datos físico local. El presente informe técnico especifica el diseño, el aprovisionamiento por fases y la validación de una arquitectura moderna en Google Cloud Platform (GCP) dentro de la región <code>us-central1</code>. La topología propuesta emplea una red privada virtual (VPC) personalizada con subredes de borde y aplicación aisladas, enrutamiento saliente mediante Cloud NAT y reglas de firewall restrictivas que eliminan el acceso SSH directo desde Internet en favor de Identity-Aware Proxy (IAP). En la capa de cómputo y datos se implementa un Grupo de Instancias Administradas (MIG) multizona con autoescalado automático al superar el 70 % de utilización de CPU detrás de un balanceador de carga HTTP(S) global, conectado por Private Service Access a una instancia privada de Cloud SQL (MySQL 8.0) y a Cloud Storage con versionado. Asimismo, se definen tres roles personalizados en Cloud IAM bajo el principio de mínimo privilegio, paneles y alertas activas en Cloud Monitoring, y una estrategia FinOps basada en descuentos por uso comprometido que reduce el gasto mensual proyectado en un 28,8 %.</p>
     <p class="keywords"><em>Palabras clave:</em> Google Cloud Platform, arquitectura multi-zona, VPC personalizada, autoescalado, Cloud IAM, optimización de costos.</p>
   </section>
 
@@ -637,7 +637,7 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
 
     <h1>Gobierno en Cloud IAM y Optimización de Costos</h1>
     <h2>Principio de Mínimo Privilegio mediante Roles Personalizados</h2>
-    <p>Aunque el proyecto se ejecuta en modalidad individual, el diseño implementa de forma efectiva tres roles personalizados en Cloud IAM vinculados a cuentas de servicio independientes (<code>sa-perfil-*</code>) para validar la separación de responsabilidades sin recurrir a roles básicos excesivos como <code>Owner</code> o <code>Editor</code> (Google Cloud, 2026e). En la Tabla 4 se especifica el alcance de permisos de cada perfil.</p>
+    <p>Para garantizar una estricta separación de responsabilidades dentro del equipo de 3 integrantes, el diseño implementa tres roles personalizados en Cloud IAM vinculados a cuentas de servicio dedicadas (<code>sa-perfil-*</code>) que segregan los perfiles operativos y el perfil de auditoría sin recurrir a roles básicos excesivos como <code>Owner</code> o <code>Editor</code> (Google Cloud, 2026e). En la Tabla 4 se especifica el alcance de permisos de cada perfil.</p>
 
     <div class="apa-table-block">
       <p class="apa-label">Tabla 4</p>
@@ -695,61 +695,61 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
         <tbody>
           <tr>
             <td>Compute Engine (MIG)</td>
-            <td>2 × <code>e2-standard-2</code> base (2 vCPU, 8 GB RAM)</td>
-            <td>$108,50</td>
-            <td>$68,35</td>
-            <td>CUD 1 año (-37 % en carga base permanente) más escalado elástico en picos</td>
+            <td>2 × <code>e2-standard-2</code> (730 h, 10 GiB SSD)</td>
+            <td>$99,84</td>
+            <td>$63,64</td>
+            <td>Resource-based CUD 1 año (-36,3 % en carga base continua) y escalado en picos</td>
           </tr>
           <tr>
-            <td>Compute Engine (Dev)</td>
-            <td>1 × <code>e2-medium</code> para pruebas</td>
-            <td>$24,46</td>
-            <td>$8,15</td>
-            <td>Instance Schedule: apagado automático nocturno y fines de semana (-66 %)</td>
-          </tr>
-          <tr>
-            <td>Global HTTP(S) LB</td>
-            <td>1 balanceador y 500 GB de egreso</td>
-            <td>$58,00</td>
-            <td>$58,00</td>
-            <td>Descarga de estáticos en Cloud Storage reduce tráfico dinámico servido</td>
+            <td>Compute Engine (Dev/QA)</td>
+            <td>1 × <code>e2-medium</code> (10 GiB SSD)</td>
+            <td>$25,46<br/>(730 h)</td>
+            <td>$9,04<br/>(240 h)</td>
+            <td>Programación de encendido 240 h/mes (8 h diarias en pruebas, -64,5 %)</td>
           </tr>
           <tr>
             <td>Cloud SQL (MySQL 8.0)</td>
-            <td><code>db-custom-2-7680</code> con 50 GB SSD</td>
-            <td>$114,20</td>
-            <td>$85,65</td>
-            <td>CUD 1 año en instancia gestionada (-25 %) y retención de 7 backups</td>
+            <td><code>db-standard-2</code> (2 vCPU, 7,5 GB), 50 GiB SSD + 50 GiB backup</td>
+            <td>$111,12</td>
+            <td>$86,47</td>
+            <td>Cloud SQL CUD 1 año (-22,2 %) en instancia única (Single Zone)</td>
+          </tr>
+          <tr>
+            <td>Global HTTP(S) LB</td>
+            <td>1 regla de reenvío global y 500 GiB de ingreso</td>
+            <td>$22,25</td>
+            <td>$22,25</td>
+            <td>Distribución global HTTP(S) y caché de estáticos en Cloud Storage</td>
+          </tr>
+          <tr>
+            <td>Cloud NAT (Public NAT)</td>
+            <td>1 Gateway NAT, 2 VMs asignadas, 50 GiB y 1 IP</td>
+            <td>$7,94</td>
+            <td>$7,94</td>
+            <td>Salida controlada de subred privada sin exponer IPs públicas</td>
           </tr>
           <tr>
             <td>Cloud Storage</td>
-            <td>100 GB Standard con versionado</td>
-            <td>$2,30</td>
-            <td>$1,60</td>
-            <td>Regla Lifecycle para mover respaldos mayores a 30 días hacia Nearline</td>
-          </tr>
-          <tr>
-            <td>Cloud NAT y Monitoring</td>
-            <td>1 Gateway NAT y métricas base</td>
-            <td>$34,50</td>
-            <td>$34,50</td>
-            <td>Uso de cuota gratuita mensual base en ingestión de métricas y logs</td>
+            <td>100 GiB Standard regional (<code>us-central1</code>)</td>
+            <td>$1,90</td>
+            <td>$1,90</td>
+            <td>Versionado activo y política Lifecycle hacia Nearline tras 30 días</td>
           </tr>
           <tr class="total-row">
             <td>Total Mensual</td>
-            <td>Plataforma AndesRetail S.A.</td>
-            <td>$341,96</td>
-            <td>$256,25</td>
-            <td>Ahorro neto mensual: $85,71 USD (25,1 %)</td>
+            <td>Plataforma AndesRetail S.A. (Monitoring en capa gratuita base)</td>
+            <td>$268,51</td>
+            <td>$191,24</td>
+            <td>Ahorro neto mensual: $77,27 USD (28,8 %)</td>
           </tr>
         </tbody>
       </table>
-      <p class="apa-note"><em>Nota.</em> Valores expresados en dólares estadounidenses (USD). Para la validación académica en vivo, los scripts despliegan instancias <code>e2-micro</code> y Cloud SQL <code>db-f1-micro</code> conservando idéntica topología de red, firewall, IAM y autoescalado con un consumo aproximado de $0,05 USD por hora de prueba.</p>
+      <p class="apa-note"><em>Nota.</em> Valores expresados en dólares estadounidenses (USD) para la región <code>us-central1</code> según cotización oficial en Google Cloud Pricing Calculator (resumen verificado en <a href="https://cloud.google.com/products/calculator/estimate-preview/CiQ5ZmIwYjNmZS03OGZkLTQ5NmEtOWMzYy0zYTlhN2QwMGQwYWIQAQ%3D%3D" style="color:inherit;text-decoration:none;overflow-wrap:anywhere;">https://cloud.google.com/products/calculator/estimate-preview/CiQ5ZmIwYjNmZS03OGZkLTQ5NmEtOWMzYy0zYTlhN2QwMGQwYWIQAQ%3D%3D</a>). Para la validación académica en vivo, los scripts despliegan instancias <code>e2-micro</code> y Cloud SQL <code>db-f1-micro</code> conservando idéntica topología de red, firewall, IAM y autoescalado con un consumo aproximado de $0,05 USD por hora de prueba.</p>
     </div>
 
     <h1>Conclusiones</h1>
     <p>La arquitectura diseñada resuelve las causas raíz de indisponibilidad de AndesRetail S.A. mediante un Grupo de Instancias Administradas multi-zona capaz de absorber eventos como Cyber Days escalando automáticamente entre dos y seis réplicas según la carga de CPU. La eliminación de IPs públicas en cómputo y base de datos, el bloqueo explícito de SSH desde <code>0.0.0.0/0</code> y la definición de tres roles personalizados granulares en Cloud IAM consolidan una postura de mínimo privilegio verificable.</p>
-    <p>En el plano financiero, la adopción de compromisos a un año (CUDs) sobre los componentes permanentes y la automatización de horarios de apagado en entornos de prueba generan un ahorro proyectado de $1.028,52 USD anuales respecto al consumo bajo demanda, preservando la observabilidad continua mediante tableros y alertas activas en Cloud Monitoring.</p>
+    <p>En el plano financiero, la adopción de compromisos a un año (CUDs) sobre los componentes permanentes y la automatización de horarios de apagado en entornos de prueba establecen un gasto optimizado anualizado de $2.294,88 USD/año y generan un ahorro proyectado de $927,24 USD anuales (28,8 %) respecto al consumo bajo demanda, preservando la observabilidad continua mediante tableros y alertas activas en Cloud Monitoring.</p>
 
     <!-- REFERENCIAS APA 7 -->
     <div class="page-break">
@@ -759,7 +759,7 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
       <p class="ref-item">Google Cloud. (2026c). <em>Cloud NAT overview and private subnet connectivity</em>. Google LLC. https://cloud.google.com/nat/docs/overview</p>
       <p class="ref-item">Google Cloud. (2026d). <em>Cloud SQL for MySQL: Private IP and automated backups</em>. Google LLC. https://cloud.google.com/sql/docs/mysql/private-ip</p>
       <p class="ref-item">Google Cloud. (2026e). <em>Creating and managing custom roles: Identity and Access Management (IAM)</em>. Google LLC. https://cloud.google.com/iam/docs/creating-custom-roles</p>
-      <p class="ref-item">Google Cloud. (2026f). <em>Google Cloud Pricing Calculator</em>. Google LLC. https://cloud.google.com/products/calculator</p>
+      <p class="ref-item">Google Cloud. (2026f). <em>Google Cloud Pricing Calculator</em>. Google LLC. <a href="https://cloud.google.com/products/calculator/estimate-preview/CiQ5ZmIwYjNmZS03OGZkLTQ5NmEtOWMzYy0zYTlhN2QwMGQwYWIQAQ%3D%3D" style="color:inherit;text-decoration:none;overflow-wrap:anywhere;">https://cloud.google.com/products/calculator/estimate-preview/CiQ5ZmIwYjNmZS03OGZkLTQ5NmEtOWMzYy0zYTlhN2QwMGQwYWIQAQ%3D%3D</a></p>
       <p class="ref-item">Google Cloud. (2026g). <em>Using Identity-Aware Proxy (IAP) for TCP forwarding</em>. Google LLC. https://cloud.google.com/iap/docs/using-tcp-forwarding</p>
       <p class="ref-item">Google Cloud. (2026h). <em>Virtual Private Cloud (VPC) network overview and firewall rules</em>. Google LLC. https://cloud.google.com/vpc/docs/vpc</p>
     </div>

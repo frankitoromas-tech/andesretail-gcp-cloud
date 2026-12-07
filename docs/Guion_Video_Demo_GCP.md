@@ -1,6 +1,6 @@
-# Guion de Demostración en Vivo (Modalidad Individual) — AndesRetail S.A.
+# Guion de Demostración en Vivo — Grupal (3 integrantes) — AndesRetail S.A.
 
-Duración sugerida: **5 a 7 minutos** · Objetivo: Demostrar en orden cada fase y cumplir los **5 criterios de la rúbrica (20/20)**.
+Integrantes: **Frank Emiliano Vargas Huamán (`U23243651`)**, **Maricielo Yuriko Caballero Tirado (`U22241033`)** y **Josue Fernando Ccama Tacanahui (`U24263245`)** · Modalidad: **Grupal (3 integrantes)** · Duración sugerida: **5 a 7 minutos** · Objetivo: Demostrar en orden cada fase y cumplir los **5 criterios de la rúbrica (20/20)**.
 
 ---
 
@@ -44,6 +44,6 @@ Duración sugerida: **5 a 7 minutos** · Objetivo: Demostrar en orden cada fase 
 
 ## Escena 5: Fase 4 — Cloud IAM (Roles Personalizados) y Presupuesto (1 min)
 1. En **IAM & Admin -> Roles** e **IAM & Admin -> IAM**, mostrar los 3 roles personalizados (`AndesRetail Administrador de Red`, `AndesRetail Desarrollador`, `AndesRetail Auditor`) asignados a sus respectivas identidades bajo mínimo privilegio, sin usar `Owner` ni `Editor`.
-2. Mostrar la tabla de costos optimizados con **CUDs** (Tabla 5) en [Informe_Tecnico_AndesRetail_GCP.pdf](file:///home/francus/.gemini/antigravity/scratch/andesretail-gcp-cloud/docs/Informe_Tecnico_AndesRetail_GCP.pdf) y la **GCP Pricing Calculator**.
+2. Mostrar la tabla de costos optimizados con **CUDs** (Tabla 5) en [Informe_Tecnico_AndesRetail_GCP.pdf](Informe_Tecnico_AndesRetail_GCP.pdf), la captura verificada en [evidencia_pricing_calculator.png](evidencia_pricing_calculator.png) y el [resumen oficial en vivo de GCP Pricing Calculator](https://cloud.google.com/products/calculator/estimate-preview/CiQ5ZmIwYjNmZS03OGZkLTQ5NmEtOWMzYy0zYTlhN2QwMGQwYWIQAQ%3D%3D) (`$268,51 USD/mes` On-Demand frente a **`$191,24 USD/mes`** optimizado, ahorro de **`$77,27 USD/mes`** / **`28,8 %`** y gasto anual optimizado de `$2.294,88 USD/año`).
 
 > **Al terminar de grabar:** Ejecutar `./deploy/cleanup_gcp.sh` para eliminar todos los recursos y evitar consumo de créditos.
