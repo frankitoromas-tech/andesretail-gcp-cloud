@@ -4,7 +4,7 @@ Proyecto integrador de migración y modernización de infraestructura *On-Premis
 
 | Campo | Detalle |
 | --- | --- |
-| **Universidad** | Universidad Tecnológica del Perú (UTP) — Sede San Juan de Lurigancho |
+| **Universidad** | Universidad Tecnológica del Perú (UTP) · Virtual |
 | **Curso** | Servicios Cloud |
 | **Sección** | 43638 — Virtual en vivo |
 | **Docente** | Christian Alonso Vega Cervantes |

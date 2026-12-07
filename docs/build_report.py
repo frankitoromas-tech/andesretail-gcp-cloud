@@ -420,7 +420,7 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
         </tr>
         <tr>
           <td class="lbl">Sede:</td>
-          <td colspan="3" style="width:83%;color:#1F2937;">Lima, Perú · Sede San Juan de Lurigancho</td>
+          <td colspan="3" style="width:83%;color:#1F2937;">Virtual</td>
         </tr>
       </tbody>
     </table>
