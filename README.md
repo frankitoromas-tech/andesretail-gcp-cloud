@@ -9,6 +9,7 @@ Proyecto integrador de migración y modernización de infraestructura *On-Premis
 | **Sección** | 43638 — Virtual en vivo |
 | **Docente** | Christian Alonso Vega Cervantes |
 | **Estudiante** | Frank Emiliano Vargas Huamán (`U23243651` · `U23243651@utp.edu.pe`) |
+| **Estudiante** | Caballero Tirado Maricielo Yuriko (`U2224033` · `U2224033@utp.edu.pe`) |
 | **Modalidad** | Individual |
 
 ---
