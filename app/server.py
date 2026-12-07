@@ -8,6 +8,7 @@ import hashlib
 import html
 import json
 import os
+import platform
 import socket
 import threading
 import time
@@ -21,19 +22,173 @@ except ImportError:
     pymysql = None
 
 
-def get_gcp_metadata(path: str, default: str = "local-dev") -> str:
+_META_UNAVAILABLE = "__META_UNAVAILABLE__"
+_DYNAMIC_META_TTL_SEC = 15.0
+_metadata_lock = threading.Lock()
+_static_compute_cache: dict | None = None
+_dynamic_compute_cache: dict | None = None
+_dynamic_compute_ts: float = 0.0
+
+INSTANCE_ATTR_KEYS = (
+    "proyecto",
+    "entorno",
+    "equipo",
+    "curso",
+    "costo-centro",
+    "app-release",
+)
+
+
+def get_gcp_metadata(path: str, default: str = "local-dev", timeout: float = 0.5) -> str:
+    """Read a single attribute from the GCE metadata server with a safe fallback."""
     url = f"http://metadata.google.internal/computeMetadata/v1/{path}"
     req = urllib.request.Request(url, headers={"Metadata-Flavor": "Google"})
     try:
-        with urllib.request.urlopen(req, timeout=0.5) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.read().decode("utf-8").strip()
     except Exception:
         return default
 
 
-INSTANCE_NAME = socket.gethostname()
-INSTANCE_ZONE = get_gcp_metadata("instance/zone", "zones/us-central1-a").split("/")[-1]
-PROJECT_ID = get_gcp_metadata("project/project-id", os.environ.get("GCP_PROJECT", "project-6cbcc010-facf-444e-a88"))
+def _parse_external_ip_status(raw_access: str) -> str:
+    if raw_access == _META_UNAVAILABLE:
+        return "Sin IP pública (Entorno Local)"
+    if not raw_access:
+        return "Ninguna (Subred Privada --no-address)"
+    try:
+        configs = json.loads(raw_access)
+    except Exception:
+        return "Ninguna (Subred Privada --no-address)"
+    if isinstance(configs, list):
+        ext_ips = [
+            str(cfg.get("externalIp")).strip()
+            for cfg in configs
+            if isinstance(cfg, dict) and str(cfg.get("externalIp", "")).strip()
+        ]
+        if ext_ips:
+            return f"Pública ({', '.join(ext_ips)})"
+    return "Ninguna (Subred Privada --no-address)"
+
+
+def _parse_network_tags(raw_tags: str) -> list[str]:
+    if raw_tags != _META_UNAVAILABLE and raw_tags:
+        try:
+            parsed = json.loads(raw_tags)
+            if isinstance(parsed, list):
+                cleaned = [str(tag).strip() for tag in parsed if str(tag).strip()]
+                if cleaned:
+                    return cleaned
+        except Exception:
+            pass
+    return ["andesretail-web"]
+
+
+def _fetch_instance_attributes(is_gce: bool) -> dict[str, str]:
+    defaults = {
+        "proyecto": "andesretail",
+        "entorno": "produccion" if is_gce else "local",
+        "equipo": "grupo-3",
+        "curso": "servicios-cloud",
+        "costo-centro": "ecommerce",
+        "app-release": "v2",
+    }
+    attrs: dict[str, str] = {}
+    for key in INSTANCE_ATTR_KEYS:
+        if is_gce:
+            val = get_gcp_metadata(f"instance/attributes/{key}", _META_UNAVAILABLE)
+            attrs[key] = val if (val != _META_UNAVAILABLE and val != "") else defaults[key]
+        else:
+            attrs[key] = defaults[key]
+    return attrs
+
+
+def get_compute_metadata(force_refresh: bool = False) -> dict:
+    """Return structured GCE compute metadata, caching static boot fields and refreshing dynamic tags/attrs."""
+    global _static_compute_cache, _dynamic_compute_cache, _dynamic_compute_ts
+    with _metadata_lock:
+        if force_refresh or _static_compute_cache is None:
+            raw_id = get_gcp_metadata("instance/id", _META_UNAVAILABLE)
+            is_gce = raw_id != _META_UNAVAILABLE and bool(raw_id)
+            default_proj = os.environ.get("GCP_PROJECT", "project-6cbcc010-facf-444e-a88")
+            default_zone = os.environ.get("GCP_ZONE", "us-central1-a")
+            host_arch = platform.machine() or "x86_64"
+            host_os = (platform.system() or "linux").lower()
+
+            if is_gce:
+                raw_zone = get_gcp_metadata("instance/zone", f"zones/{default_zone}")
+                raw_proj = get_gcp_metadata("project/project-id", default_proj)
+                raw_machine = get_gcp_metadata("instance/machine-type", "machineTypes/e2-micro")
+                raw_cpu = get_gcp_metadata("instance/cpu-platform", host_arch)
+                raw_image = get_gcp_metadata("instance/image", "images/debian-12-bookworm")
+                raw_ip = get_gcp_metadata("instance/network-interfaces/0/ip", "127.0.0.1")
+
+                _static_compute_cache = {
+                    "instance_name": socket.gethostname(),
+                    "instance_id": raw_id,
+                    "zone": raw_zone.split("/")[-1] or default_zone,
+                    "project_id": raw_proj or default_proj,
+                    "machine_type": raw_machine.split("/")[-1] or "e2-micro",
+                    "cpu_platform": raw_cpu or host_arch,
+                    "image": raw_image.split("/")[-1] or "debian-12-bookworm",
+                    "private_ip": raw_ip or "127.0.0.1",
+                    "is_gce": True,
+                }
+            else:
+                _static_compute_cache = {
+                    "instance_name": socket.gethostname(),
+                    "instance_id": "local-dev",
+                    "zone": default_zone,
+                    "project_id": default_proj,
+                    "machine_type": f"local-{host_arch}",
+                    "cpu_platform": host_arch,
+                    "image": f"local-{host_os}",
+                    "private_ip": "127.0.0.1",
+                    "is_gce": False,
+                }
+            _dynamic_compute_cache = None
+
+        now = time.monotonic()
+        is_gce = bool(_static_compute_cache["is_gce"])
+        if force_refresh or _dynamic_compute_cache is None or (is_gce and (now - _dynamic_compute_ts) >= _DYNAMIC_META_TTL_SEC):
+            if is_gce:
+                raw_access = get_gcp_metadata(
+                    "instance/network-interfaces/0/access-configs/?recursive=true",
+                    _META_UNAVAILABLE,
+                )
+                raw_tags = get_gcp_metadata("instance/tags/?recursive=true", _META_UNAVAILABLE)
+                external_ip_status = _parse_external_ip_status(raw_access)
+                network_tags = _parse_network_tags(raw_tags)
+            else:
+                external_ip_status = "Sin IP pública (Entorno Local)"
+                network_tags = ["andesretail-web"]
+
+            _dynamic_compute_cache = {
+                "external_ip_status": external_ip_status,
+                "network_tags": network_tags,
+                "instance_labels_attr": _fetch_instance_attributes(is_gce),
+            }
+            _dynamic_compute_ts = now
+
+        return {
+            "instance_name": _static_compute_cache["instance_name"],
+            "instance_id": _static_compute_cache["instance_id"],
+            "zone": _static_compute_cache["zone"],
+            "project_id": _static_compute_cache["project_id"],
+            "machine_type": _static_compute_cache["machine_type"],
+            "cpu_platform": _static_compute_cache["cpu_platform"],
+            "image": _static_compute_cache["image"],
+            "private_ip": _static_compute_cache["private_ip"],
+            "external_ip_status": _dynamic_compute_cache["external_ip_status"],
+            "network_tags": list(_dynamic_compute_cache["network_tags"]),
+            "instance_labels_attr": dict(_dynamic_compute_cache["instance_labels_attr"]),
+            "source": "gce-metadata" if is_gce else "local-fallback",
+        }
+
+
+_boot_meta = get_compute_metadata()
+INSTANCE_NAME = _boot_meta["instance_name"]
+INSTANCE_ZONE = _boot_meta["zone"]
+PROJECT_ID = _boot_meta["project_id"]
 DB_HOST = os.environ.get("DB_HOST", "")
 DB_USER = os.environ.get("DB_USER", "andes_app")
 DB_PASS = os.environ.get("DB_PASS", "")
@@ -41,11 +196,74 @@ DB_NAME = os.environ.get("DB_NAME", "andesretail_db")
 BUCKET_NAME = os.environ.get("BUCKET_NAME", f"andesretail-assets-{PROJECT_ID}")
 
 DEFAULT_CATALOG = [
-    {"id": "AR-101", "name": "Laptop Pro Andes 15\"", "category": "Tecnología", "price_pen": 4299.00, "stock": 42},
-    {"id": "AR-102", "name": "Monitor 4K UltraWide 34\"", "category": "Monitores", "price_pen": 1899.00, "stock": 18},
-    {"id": "AR-103", "name": "Teclado Mecánico Wireless", "category": "Periféricos", "price_pen": 349.00, "stock": 115},
-    {"id": "AR-104", "name": "SSD NVMe 2TB Enterprise", "category": "Almacenamiento", "price_pen": 589.00, "stock": 64},
+    {
+        "id": "AR-101",
+        "name": 'Laptop Pro Andes 15"',
+        "brand": "AndesTech",
+        "category": "Tecnología",
+        "warranty": "Garantía 24 meses",
+        "price_pen": 4299.00,
+        "stock": 42,
+        "specs": [
+            ["Procesador", "Intel Core Ultra 7 155H (16 núcleos)"],
+            ["Memoria RAM", "16 GB LPDDR5x 6400 MT/s"],
+            ["Almacenamiento", "SSD 512 GB NVMe PCIe 4.0"],
+            ["Pantalla", '15.6" IPS FHD 144 Hz'],
+            ["Conectividad", "Wi-Fi 6E · Thunderbolt 4 · HDMI 2.1"],
+        ],
+        "labels": ["Core Ultra 7", "16 GB RAM", "NVMe Gen4", "Despacho 24h"],
+    },
+    {
+        "id": "AR-102",
+        "name": 'Monitor 4K UltraWide 34"',
+        "brand": "VisionPro",
+        "category": "Monitores",
+        "warranty": "Garantía 36 meses",
+        "price_pen": 1899.00,
+        "stock": 18,
+        "specs": [
+            ["Panel", 'IPS Curvo 34" WQHD+ (3840x1600)'],
+            ["Frecuencia y respuesta", "144 Hz / 1 ms GTG"],
+            ["Puertos", "USB-C PD 90 W · HDMI 2.1 · DP 1.4"],
+            ["Color y brillo", "99% sRGB · DisplayHDR 400"],
+        ],
+        "labels": ['WQHD+ 34"', "144 Hz", "USB-C 90 W"],
+    },
+    {
+        "id": "AR-103",
+        "name": "Teclado Mecánico Wireless",
+        "brand": "KeyForge",
+        "category": "Periféricos",
+        "warranty": "Garantía 12 meses",
+        "price_pen": 349.00,
+        "stock": 115,
+        "specs": [
+            ["Switches", "Switches Táctiles Brown Hot-Swap"],
+            ["Conectividad", "Tri-modo BT 5.3 / 2.4 GHz / USB-C"],
+            ["Distribución y chasis", "Español Latinoamérica (Ñ) · Aluminio"],
+            ["Batería", "Batería 4000 mAh recargable"],
+        ],
+        "labels": ["Hot-Swap", "Tri-modo", "Layout ES-LA"],
+    },
+    {
+        "id": "AR-104",
+        "name": "SSD NVMe 2TB Enterprise",
+        "brand": "DataCore",
+        "category": "Almacenamiento",
+        "warranty": "Garantía 60 meses",
+        "price_pen": 589.00,
+        "stock": 64,
+        "specs": [
+            ["Formato e interfaz", "M.2 2280 PCIe Gen4 x4"],
+            ["Rendimiento secuencial", "7,300 MB/s lectura / 6,600 MB/s escritura"],
+            ["Resistencia y NAND", "1,400 TBW · NAND 3D TLC"],
+            ["Seguridad", "Cifrado hardware AES-256"],
+        ],
+        "labels": ["PCIe 4.0", "1,400 TBW", "AES-256"],
+    },
 ]
+
+_DEFAULT_BY_ID = {item["id"]: item for item in DEFAULT_CATALOG}
 
 # 4100-byte block (>= 2048 bytes) so CPython hashlib releases the GIL across threads/vCPUs
 STRESS_BLOCK = b"andesretail-cyberday" * 205
@@ -55,7 +273,7 @@ _db_initialized = False
 
 
 def ensure_db_ready() -> None:
-    """Thread-safe, idempotent Cloud SQL schema creation and seed (safe across parallel MIG replicas)."""
+    """Thread-safe, idempotent Cloud SQL schema migration and seed (safe across parallel MIG replicas)."""
     global _db_initialized
     if _db_initialized or not (pymysql and DB_HOST and DB_PASS):
         return
@@ -74,14 +292,59 @@ def ensure_db_ready() -> None:
                         name VARCHAR(120) NOT NULL,
                         category VARCHAR(60) NOT NULL,
                         price_pen DECIMAL(10,2) NOT NULL,
-                        stock INT NOT NULL
+                        stock INT NOT NULL,
+                        brand VARCHAR(80) NOT NULL DEFAULT '',
+                        warranty VARCHAR(80) NOT NULL DEFAULT '',
+                        specs_json TEXT,
+                        labels_json TEXT
                     )
                     """
                 )
+                cur.execute("SHOW COLUMNS FROM products")
+                existing_cols = {
+                    (row["Field"] if isinstance(row, dict) else row[0]).lower()
+                    for row in cur.fetchall()
+                }
+                alter_statements = (
+                    ("brand", "ALTER TABLE products ADD COLUMN brand VARCHAR(80) NOT NULL DEFAULT ''"),
+                    ("warranty", "ALTER TABLE products ADD COLUMN warranty VARCHAR(80) NOT NULL DEFAULT ''"),
+                    ("specs_json", "ALTER TABLE products ADD COLUMN specs_json TEXT"),
+                    ("labels_json", "ALTER TABLE products ADD COLUMN labels_json TEXT"),
+                )
+                for col_name, sql_stmt in alter_statements:
+                    if col_name not in existing_cols:
+                        try:
+                            cur.execute(sql_stmt)
+                        except Exception as alter_exc:
+                            # Concurrent replica start can race between SHOW COLUMNS and ALTER TABLE (1060).
+                            if "1060" not in str(alter_exc) and "Duplicate column" not in str(alter_exc):
+                                raise
+
                 for p in DEFAULT_CATALOG:
                     cur.execute(
-                        "INSERT IGNORE INTO products (id, name, category, price_pen, stock) VALUES (%s, %s, %s, %s, %s)",
-                        (p["id"], p["name"], p["category"], p["price_pen"], p["stock"]),
+                        """
+                        INSERT INTO products (
+                            id, name, category, price_pen, stock,
+                            brand, warranty, specs_json, labels_json
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ON DUPLICATE KEY UPDATE
+                            brand = IF(brand = '' OR brand IS NULL, VALUES(brand), brand),
+                            warranty = IF(warranty = '' OR warranty IS NULL, VALUES(warranty), warranty),
+                            specs_json = IF(specs_json IS NULL OR specs_json = '' OR specs_json = '[]', VALUES(specs_json), specs_json),
+                            labels_json = IF(labels_json IS NULL OR labels_json = '' OR labels_json = '[]', VALUES(labels_json), labels_json)
+                        """,
+                        (
+                            p["id"],
+                            p["name"],
+                            p["category"],
+                            p["price_pen"],
+                            p["stock"],
+                            p["brand"],
+                            p["warranty"],
+                            json.dumps(p["specs"], ensure_ascii=False),
+                            json.dumps(p["labels"], ensure_ascii=False),
+                        ),
                     )
             conn.commit()
             conn.close()
@@ -100,14 +363,21 @@ def fetch_catalog() -> tuple[list[dict], str]:
                 host=DB_HOST, user=DB_USER, password=DB_PASS, database=DB_NAME, connect_timeout=2
             )
             with conn.cursor(pymysql.cursors.DictCursor) as cur:
-                cur.execute("SELECT id, name, category, CAST(price_pen AS DOUBLE) AS price_pen, stock FROM products ORDER BY id")
+                cur.execute(
+                    """
+                    SELECT id, name, category, CAST(price_pen AS DOUBLE) AS price_pen, stock,
+                           brand, warranty, specs_json, labels_json
+                    FROM products
+                    ORDER BY id
+                    """
+                )
                 rows = cur.fetchall()
             conn.close()
             if rows:
-                return rows, f"CONECTADO (Cloud SQL Private IP: {DB_HOST})"
+                return _normalize_catalog(rows), f"CONECTADO (Cloud SQL Private IP: {DB_HOST})"
         except Exception as exc:
-            return DEFAULT_CATALOG, f"FALLBACK ({exc})"
-    return DEFAULT_CATALOG, "MODO DEMO LOCAL (Sin DB_HOST)"
+            return _normalize_catalog(DEFAULT_CATALOG), f"FALLBACK ({exc})"
+    return _normalize_catalog(DEFAULT_CATALOG), "MODO DEMO LOCAL (Sin DB_HOST)"
 
 
 def check_gcs_bucket() -> str:
@@ -145,19 +415,78 @@ def _classify_status(db_status: str, gcs_status: str) -> tuple[str, str, str, st
     return db_state, db_tag, gcs_state, gcs_tag
 
 
+def _parse_json_list(raw_val) -> list:
+    if isinstance(raw_val, list):
+        return raw_val
+    if isinstance(raw_val, str) and raw_val.strip():
+        try:
+            parsed = json.loads(raw_val)
+            if isinstance(parsed, list):
+                return parsed
+        except Exception:
+            pass
+    return []
+
+
 def _normalize_catalog(catalog: list[dict]) -> list[dict]:
     normalized = []
     for item in catalog:
+        sku = str(item.get("id", ""))
+        fallback = _DEFAULT_BY_ID.get(sku, {})
+
+        raw_specs = _parse_json_list(item.get("specs") if item.get("specs") is not None else item.get("specs_json"))
+        specs: list[list[str]] = []
+        for pair in raw_specs:
+            if isinstance(pair, (list, tuple)) and len(pair) >= 2:
+                k, v = str(pair[0]).strip(), str(pair[1]).strip()
+                if k and v:
+                    specs.append([k, v])
+            elif isinstance(pair, dict) and pair.get("key") and pair.get("value"):
+                specs.append([str(pair["key"]).strip(), str(pair["value"]).strip()])
+        if not specs and fallback.get("specs"):
+            specs = [list(pair) for pair in fallback["specs"]]
+
+        raw_labels = _parse_json_list(item.get("labels") if item.get("labels") is not None else item.get("labels_json"))
+        labels = [str(lbl).strip() for lbl in raw_labels if str(lbl).strip()]
+        if not labels and fallback.get("labels"):
+            labels = list(fallback["labels"])
+
+        brand = str(item.get("brand") or "").strip() or str(fallback.get("brand") or "AndesRetail")
+        warranty = str(item.get("warranty") or "").strip() or str(fallback.get("warranty") or "Garantía 12 meses")
+
         normalized.append(
             {
-                "id": str(item.get("id", "")),
+                "id": sku,
                 "name": str(item.get("name", "")),
+                "brand": brand,
                 "category": str(item.get("category", "General")),
+                "warranty": warranty,
                 "price_pen": round(float(item.get("price_pen", 0.0)), 2),
                 "stock": max(0, int(item.get("stock", 0))),
+                "specs": specs,
+                "labels": labels,
             }
         )
     return normalized
+
+
+def _render_label_buttons(labels: list[str]) -> str:
+    parts = []
+    for lbl in labels:
+        lbl_esc = html.escape(lbl, quote=True)
+        parts.append(
+            f'<button type="button" class="etiqueta-btn" data-tag="{lbl_esc}" aria-pressed="false">{lbl_esc}</button>'
+        )
+    return "".join(parts)
+
+
+def _render_spec_grid(specs: list[list[str]]) -> str:
+    parts = []
+    for key, val in specs:
+        k_esc = html.escape(key, quote=True)
+        v_esc = html.escape(val, quote=True)
+        parts.append(f'<div class="spec-kv"><dt>{k_esc}</dt><dd>{v_esc}</dd></div>')
+    return "".join(parts)
 
 
 def _render_flagship_block(item: dict | None) -> str:
@@ -172,20 +501,28 @@ def _render_flagship_block(item: dict | None) -> str:
         """
     sku_esc = html.escape(item["id"], quote=True)
     name_esc = html.escape(item["name"], quote=True)
+    brand_esc = html.escape(item["brand"], quote=True)
     cat_esc = html.escape(item["category"], quote=True)
+    warranty_esc = html.escape(item["warranty"], quote=True)
     stock = item["stock"]
     stock_text = f"{stock} unidades disponibles" if stock > 0 else "Agotado en inventario"
     disabled_attr = " disabled" if stock <= 0 else ""
     cta_label = "Agregar al cotizador" if stock > 0 else "Sin stock disponible"
+    labels_html = _render_label_buttons(item.get("labels", []))
+    specs_html = _render_spec_grid(item.get("specs", []))
     return f"""
     <section class="flagship" id="flagship-section" aria-labelledby="flagship-heading">
       <div class="flagship-copy">
         <div class="flagship-meta">
           <span class="tag" id="flagship-category">{cat_esc}</span>
+          <span class="tag" id="flagship-brand">{brand_esc}</span>
+          <span class="tag" id="flagship-warranty">{warranty_esc}</span>
           <span class="mono-id" id="flagship-sku">SKU {sku_esc}</span>
         </div>
         <h2 id="flagship-heading">{name_esc}</h2>
         <p class="flagship-stock" id="flagship-stock">Inventario verificado: {stock_text}.</p>
+        <div class="flagship-labels" id="flagship-labels" aria-label="Etiquetas funcionales del producto destacado">{labels_html}</div>
+        <dl class="flagship-specs" id="flagship-specs">{specs_html}</dl>
       </div>
       <div class="flagship-action">
         <div class="price-block">
@@ -206,24 +543,60 @@ def _render_catalog_rows(items: list[dict]) -> str:
     for item in items:
         sku_esc = html.escape(item["id"], quote=True)
         name_esc = html.escape(item["name"], quote=True)
+        brand_esc = html.escape(item["brand"], quote=True)
         cat_esc = html.escape(item["category"], quote=True)
+        warranty_esc = html.escape(item["warranty"], quote=True)
         stock = item["stock"]
         stock_label = f"{stock} uds" if stock > 0 else "Agotado"
-        stock_class = "stock-ok" if stock > 0 else "stock-warn"
+        stock_class = "stock-ok" if stock > 20 else "stock-warn"
+        if stock <= 0:
+            stock_pill_class, stock_pill_text = "stock-pill-warn", "Sin stock"
+        elif stock <= 20:
+            stock_pill_class, stock_pill_text = "stock-pill-warn", "Stock limitado"
+        else:
+            stock_pill_class, stock_pill_text = "stock-pill-ok", "Stock óptimo"
         disabled_attr = " disabled" if stock <= 0 else ""
         btn_text = "Agregar" if stock > 0 else "Sin stock"
+        specs = item.get("specs", [])
+        summary_text = " · ".join(pair[1] for pair in specs[:2])
+        summary_esc = html.escape(summary_text, quote=True)
+        labels_html = _render_label_buttons(item.get("labels", []))
+        specs_html = _render_spec_grid(specs)
         rows.append(
             f"""
-            <tr data-sku="{sku_esc}">
+            <tr class="catalog-row" data-sku="{sku_esc}">
               <td data-label="SKU"><span class="mono-id">{sku_esc}</span></td>
               <td data-label="Producto">
                 <div class="prod-name">{name_esc}</div>
-                <div class="prod-cat">{cat_esc}</div>
+                <div class="prod-cat">{brand_esc} · {cat_esc} · {warranty_esc}</div>
+                <div class="prod-summary">{summary_esc}</div>
+                <div class="prod-labels">
+                  <span class="stock-pill {stock_pill_class}">{stock_pill_text}</span>
+                  {labels_html}
+                </div>
               </td>
               <td data-label="Stock" class="num-col"><span class="{stock_class} tabular">{stock_label}</span></td>
               <td data-label="Precio (PEN)" class="num-col"><span class="row-price tabular">S/ {item['price_pen']:,.2f}</span></td>
               <td data-label="Cotizar" class="action-col">
-                <button type="button" class="btn-secondary row-add-btn" data-add-sku="{sku_esc}"{disabled_attr}>{btn_text}</button>
+                <div class="row-actions">
+                  <button type="button" class="btn-secondary row-add-btn" data-add-sku="{sku_esc}"{disabled_attr}>{btn_text}</button>
+                  <button type="button" class="btn-ghost row-spec-btn" data-spec-sku="{sku_esc}" aria-expanded="false" aria-controls="ficha-{sku_esc}">Ficha técnica</button>
+                </div>
+              </td>
+            </tr>
+            <tr class="spec-detail-row" id="ficha-{sku_esc}" data-detail-for="{sku_esc}" hidden>
+              <td colspan="5">
+                <div class="spec-panel" role="region" aria-label="Ficha técnica de {name_esc}">
+                  <div class="spec-panel-head">
+                    <div>
+                      <span class="spec-panel-kicker">Ficha técnica · {sku_esc}</span>
+                      <h4>{name_esc}</h4>
+                      <p class="spec-panel-sub">{brand_esc} · {cat_esc} · {warranty_esc}</p>
+                    </div>
+                    <button type="button" class="btn-ghost spec-close-btn" data-close-spec="{sku_esc}" aria-label="Cerrar ficha técnica de {name_esc}">Cerrar</button>
+                  </div>
+                  <dl class="spec-detail-grid">{specs_html}</dl>
+                </div>
               </td>
             </tr>
             """
@@ -231,8 +604,14 @@ def _render_catalog_rows(items: list[dict]) -> str:
     return "\n".join(rows)
 
 
-def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
+def render_html(
+    catalog: list[dict],
+    db_status: str,
+    gcs_status: str,
+    compute_meta: dict | None = None,
+) -> str:
     items = _normalize_catalog(catalog)
+    compute = compute_meta or get_compute_metadata()
     db_state, db_tag, gcs_state, gcs_tag = _classify_status(db_status, gcs_status)
     compute_state = "warn" if db_state == "warn" or gcs_state == "warn" else db_state
     compute_tag = "DEGRADADO" if compute_state == "warn" else ("ACTIVO" if compute_state == "ok" else "LOCAL")
@@ -253,15 +632,35 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
     rows_html = _render_catalog_rows(items)
     initial_empty_hidden = " hidden" if items else ""
 
-    catalog_json = (
-        json.dumps(items, ensure_ascii=False)
-        .replace("&", "\\u0026")
-        .replace("<", "\\u003c")
-        .replace(">", "\\u003e")
+    def _safe_json(payload) -> str:
+        return (
+            json.dumps(payload, ensure_ascii=False)
+            .replace("&", "\\u0026")
+            .replace("<", "\\u003c")
+            .replace(">", "\\u003e")
+        )
+
+    catalog_json = _safe_json(items)
+    compute_json = _safe_json(compute)
+    active_inst_json = _safe_json(compute["instance_name"])
+    active_zone_json = _safe_json(compute["zone"])
+    inst_esc = html.escape(compute["instance_name"], quote=True)
+    inst_id_esc = html.escape(compute["instance_id"], quote=True)
+    zone_esc = html.escape(compute["zone"], quote=True)
+    proj_esc = html.escape(compute["project_id"], quote=True)
+    machine_esc = html.escape(compute["machine_type"], quote=True)
+    cpu_esc = html.escape(compute["cpu_platform"], quote=True)
+    image_esc = html.escape(compute["image"], quote=True)
+    priv_ip_esc = html.escape(compute["private_ip"], quote=True)
+    ext_ip_esc = html.escape(compute["external_ip_status"], quote=True)
+    net_tags_html = "".join(
+        f'<span class="meta-chip">{html.escape(tag, quote=True)}</span>'
+        for tag in compute.get("network_tags", [])
     )
-    inst_esc = html.escape(INSTANCE_NAME, quote=True)
-    zone_esc = html.escape(INSTANCE_ZONE, quote=True)
-    proj_esc = html.escape(PROJECT_ID, quote=True)
+    finops_labels_html = "".join(
+        f'<span class="meta-chip meta-chip-mono">{html.escape(k, quote=True)}={html.escape(v, quote=True)}</span>'
+        for k, v in compute.get("instance_labels_attr", {}).items()
+    )
     db_esc = html.escape(db_status, quote=True)
     gcs_esc = html.escape(gcs_status, quote=True)
     total_count = len(items)
@@ -712,6 +1111,111 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
       color: var(--muted);
     }}
 
+    /* Compute Metadata & Labels Drawer */
+    .compute-drawer-section {{
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 2px solid var(--border);
+    }}
+
+    .compute-drawer-head {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.65rem;
+    }}
+
+    .compute-drawer-head h3 {{
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--ink);
+    }}
+
+    .drawer-toggle-btn {{
+      min-height: 44px;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.82rem;
+    }}
+
+    .compute-kv-grid {{
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.5rem 0.85rem;
+      margin: 0 0 0.75rem;
+      padding: 0.7rem 0.8rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }}
+
+    .compute-kv {{
+      min-width: 0;
+    }}
+
+    .compute-kv dt {{
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }}
+
+    .compute-kv dd {{
+      margin: 0.1rem 0 0;
+      font-size: 0.84rem;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }}
+
+    .compute-kv dd.mono-id {{
+      color: var(--ink);
+      font-size: 0.82rem;
+    }}
+
+    .compute-tags-block {{
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }}
+
+    .compute-tags-row {{
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }}
+
+    .compute-tags-label {{
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+    }}
+
+    .chip-list {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }}
+
+    .meta-chip {{
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--bg);
+      border: 1px solid var(--control-border);
+      border-radius: var(--radius-sm);
+      padding: 0.15rem 0.45rem;
+      overflow-wrap: anywhere;
+    }}
+
+    .meta-chip-mono {{
+      font-family: var(--font-mono);
+      font-weight: 500;
+    }}
+
     /* Flagship SKU #1 */
     .flagship {{
       display: grid;
@@ -729,7 +1233,7 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.65rem;
+      gap: 0.5rem 0.65rem;
       margin-bottom: 0.65rem;
     }}
 
@@ -752,9 +1256,74 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
     }}
 
     .flagship-stock {{
-      margin: 0;
+      margin: 0 0 0.75rem;
       color: var(--muted);
       font-size: 0.94rem;
+    }}
+
+    .flagship-labels {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 0.95rem;
+    }}
+
+    .flagship-specs,
+    .spec-detail-grid {{
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.6rem 1.15rem;
+      margin: 0;
+      padding: 0.8rem 0.9rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }}
+
+    .spec-kv {{
+      min-width: 0;
+    }}
+
+    .spec-kv dt {{
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }}
+
+    .spec-kv dd {{
+      margin: 0.12rem 0 0;
+      font-size: 0.88rem;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }}
+
+    .etiqueta-btn {{
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0.35rem 0.65rem;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--control-border);
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      line-height: 1.2;
+      transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+    }}
+
+    .etiqueta-btn:hover {{
+      border-color: var(--accent);
+      color: var(--accent);
+    }}
+
+    .etiqueta-btn.is-active {{
+      background: var(--ink);
+      color: var(--surface);
+      border-color: var(--ink);
     }}
 
     .flagship-action {{
@@ -876,6 +1445,23 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
       font-weight: 600;
     }}
 
+    .active-tag-bar {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 0.75rem;
+      padding: 0.55rem 0.85rem;
+      background: var(--surface);
+      border: 1px solid var(--control-border);
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+    }}
+
+    .active-tag-bar strong {{
+      color: var(--accent);
+    }}
+
     .status-banner {{
       padding: 0.9rem 1rem;
       background: var(--surface);
@@ -954,8 +1540,22 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
       padding-top: 0.35rem;
     }}
 
-    .catalog-table td[data-label="Cotizar"] .row-add-btn {{
+    .row-actions {{
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0.5rem;
       width: 100%;
+    }}
+
+    .catalog-table td[data-label="Cotizar"] .row-add-btn,
+    .catalog-table td[data-label="Cotizar"] .row-spec-btn {{
+      width: 100%;
+    }}
+
+    .row-spec-btn.is-active {{
+      background: var(--ink);
+      color: var(--surface);
+      border-color: var(--ink);
     }}
 
     .catalog-table td[data-label="Precio (PEN)"] {{
@@ -972,6 +1572,91 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
       font-size: 0.85rem;
       color: var(--muted);
       margin-top: 0.1rem;
+    }}
+
+    .prod-summary {{
+      font-size: 0.83rem;
+      color: var(--ink);
+      margin-top: 0.3rem;
+      overflow-wrap: anywhere;
+    }}
+
+    .prod-labels {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      margin-top: 0.55rem;
+    }}
+
+    .stock-pill {{
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 0.15rem 0.45rem;
+      background: var(--surface);
+      border: 1px solid currentColor;
+      border-radius: var(--radius-sm);
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }}
+
+    .stock-pill-ok {{
+      color: var(--ok);
+    }}
+
+    .stock-pill-warn {{
+      color: var(--warn);
+    }}
+
+    .catalog-table tr.spec-detail-row {{
+      display: block;
+      padding: 0;
+      background: var(--bg);
+      border: 1px solid var(--control-border);
+      border-radius: var(--radius-md);
+    }}
+
+    .catalog-table tr.spec-detail-row td {{
+      padding: 0.9rem;
+    }}
+
+    .spec-panel-head {{
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }}
+
+    .spec-panel-kicker {{
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 0.15rem;
+    }}
+
+    .spec-panel-head h4 {{
+      margin: 0;
+      font-family: var(--font-editorial);
+      font-size: 1.05rem;
+      color: var(--ink);
+    }}
+
+    .spec-panel-sub {{
+      margin: 0.15rem 0 0;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }}
+
+    .spec-close-btn {{
+      min-height: 44px;
+      padding: 0.4rem 0.8rem;
+      font-size: 0.84rem;
     }}
 
     .row-price {{
@@ -1159,6 +1844,19 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
       align-items: center;
     }}
 
+    @media (min-width: 480px) {{
+      .compute-kv-grid {{
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }}
+    }}
+
+    @media (min-width: 560px) {{
+      .flagship-specs,
+      .spec-detail-grid {{
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }}
+    }}
+
     /* Tablet breakpoint (>= 680px) */
     @media (min-width: 680px) {{
       .page-shell {{
@@ -1184,11 +1882,22 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         padding-left: 1.5rem;
       }}
 
+      .etiqueta-btn {{
+        min-height: 32px;
+        padding: 0.22rem 0.5rem;
+        font-size: 0.78rem;
+      }}
+
       /* Switch catalog from stacked blocks to clean ledger table */
       .table-wrap {{
         background: var(--surface);
         border: 1px solid var(--control-border);
         border-radius: var(--radius-md);
+        overflow: hidden;
+      }}
+
+      .catalog-table {{
+        margin-bottom: -1px;
       }}
 
       .catalog-table thead {{
@@ -1224,11 +1933,30 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         padding: 0;
       }}
 
+      .catalog-table tr.spec-detail-row {{
+        display: table-row;
+        border: 0;
+        border-radius: 0;
+        background: var(--surface);
+      }}
+
       .catalog-table td {{
         display: table-cell;
         padding: 0.8rem 0.9rem;
         border-bottom: 1px solid var(--border);
         vertical-align: middle;
+      }}
+
+      .catalog-table tr.spec-detail-row td {{
+        padding: 0.85rem 1rem 1rem;
+        background: var(--surface);
+      }}
+
+      .spec-panel {{
+        padding: 0.9rem 1rem;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
       }}
 
       .catalog-table tbody tr:last-child td {{
@@ -1240,8 +1968,16 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         text-align: right;
       }}
 
-      .catalog-table td[data-label="Cotizar"] .row-add-btn {{
-        width: auto;
+      .row-actions {{
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.4rem;
+      }}
+
+      .catalog-table td[data-label="Cotizar"] .row-add-btn,
+      .catalog-table td[data-label="Cotizar"] .row-spec-btn {{
+        width: 100%;
       }}
 
       .catalog-table td.num-col {{
@@ -1284,6 +2020,7 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         <a class="brand-mark" href="#top">AndesRetail S.A.</a>
         <nav class="utility-nav" aria-label="Navegación principal">
           <a class="nav-link" href="/api/catalog">API Catálogo</a>
+          <a class="nav-link" href="/api/metadata">API Metadata</a>
           <a class="nav-link" href="/health">Estado /health</a>
           <a class="nav-link" href="#cotizador">Cotizador (<span id="nav-cart-count" class="tabular">0</span>)</a>
         </nav>
@@ -1313,7 +2050,7 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         <aside class="infra-ledger" aria-labelledby="infra-heading">
           <div class="infra-header">
             <h2 id="infra-heading">Infraestructura Cloud Activa</h2>
-            <span class="mono-id">{proj_esc}</span>
+            <span class="mono-id" id="meta-project-id">{proj_esc}</span>
           </div>
           <ul class="ledger-rows">
             <li class="ledger-row">
@@ -1347,6 +2084,56 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
               </span>
             </li>
           </ul>
+          <div class="compute-drawer-section">
+            <div class="compute-drawer-head">
+              <h3>Metadata de Cómputo y Etiquetas GCP</h3>
+              <button
+                type="button"
+                class="btn-ghost drawer-toggle-btn"
+                id="compute-drawer-toggle"
+                aria-expanded="true"
+                aria-controls="compute-metadata-drawer"
+              >Ocultar detalle</button>
+            </div>
+            <div class="compute-drawer-body" id="compute-metadata-drawer">
+              <dl class="compute-kv-grid">
+                <div class="compute-kv">
+                  <dt>Machine Type</dt>
+                  <dd class="mono-id" id="meta-machine-type">{machine_esc}</dd>
+                </div>
+                <div class="compute-kv">
+                  <dt>CPU Física</dt>
+                  <dd class="mono-id" id="meta-cpu-platform">{cpu_esc}</dd>
+                </div>
+                <div class="compute-kv">
+                  <dt>Instance ID</dt>
+                  <dd class="mono-id" id="meta-instance-id">{inst_id_esc}</dd>
+                </div>
+                <div class="compute-kv">
+                  <dt>Imagen OS</dt>
+                  <dd class="mono-id" id="meta-image">{image_esc}</dd>
+                </div>
+                <div class="compute-kv">
+                  <dt>IP Interna</dt>
+                  <dd class="mono-id" id="meta-private-ip">{priv_ip_esc}</dd>
+                </div>
+                <div class="compute-kv">
+                  <dt>IP Pública</dt>
+                  <dd id="meta-external-ip">{ext_ip_esc}</dd>
+                </div>
+              </dl>
+              <div class="compute-tags-block">
+                <div class="compute-tags-row">
+                  <span class="compute-tags-label">Etiquetas de Red</span>
+                  <div class="chip-list" id="meta-network-tags">{net_tags_html}</div>
+                </div>
+                <div class="compute-tags-row">
+                  <span class="compute-tags-label">Etiquetas FinOps</span>
+                  <div class="chip-list" id="meta-finops-labels">{finops_labels_html}</div>
+                </div>
+              </div>
+            </div>
+          </div>
         </aside>
       </section>
 
@@ -1362,13 +2149,17 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
           <div class="toolbar">
             <div class="search-row">
               <div class="search-field">
-                <label for="catalog-search">Buscar por SKU o nombre</label>
-                <input id="catalog-search" type="search" placeholder="Ej. AR-102 o Monitor" autocomplete="off" />
+                <label for="catalog-search">Buscar por SKU, nombre, marca, especificación o etiqueta</label>
+                <input id="catalog-search" type="search" placeholder="Ej. AR-102, AndesTech, NVMe Gen4 o 144 Hz" autocomplete="off" />
               </div>
               <button type="button" class="btn-ghost" id="search-clear-btn" hidden>Limpiar búsqueda</button>
             </div>
             <div class="filter-group" id="category-filters" role="group" aria-label="Filtrar por categoría">
               {"".join(filter_buttons)}
+            </div>
+            <div class="active-tag-bar" id="active-tag-bar" hidden>
+              <span>Etiqueta seleccionada: <strong id="active-tag-name"></strong></span>
+              <button type="button" class="btn-ghost" id="tag-clear-btn">Quitar etiqueta</button>
             </div>
           </div>
 
@@ -1449,22 +2240,28 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
       <div class="footer-links">
         <a href="#top">Volver arriba</a>
         <a href="/api/catalog">JSON /api/catalog</a>
+        <a href="/api/metadata">JSON /api/metadata</a>
         <a href="/health">JSON /health</a>
       </div>
     </footer>
   </div>
 
   <script id="catalog-data" type="application/json">{catalog_json}</script>
+  <script id="compute-data" type="application/json">{compute_json}</script>
   <script>
     (function () {{
       var state = {{
         items: [],
+        compute: {{}},
         query: "",
         category: "ALL",
+        tag: "",
+        openSpecs: {{}},
+        lastSpecSku: "",
         cart: {{}},
         probeCount: 0,
-        activeInstance: {json.dumps(INSTANCE_NAME)},
-        activeZone: {json.dumps(INSTANCE_ZONE)}
+        activeInstance: {active_inst_json},
+        activeZone: {active_zone_json}
       }};
 
       try {{
@@ -1472,6 +2269,13 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         state.items = JSON.parse(raw);
       }} catch (err) {{
         state.items = [];
+      }}
+
+      try {{
+        var rawCompute = document.getElementById("compute-data").textContent || "{{}}";
+        state.compute = JSON.parse(rawCompute);
+      }} catch (err) {{
+        state.compute = {{}};
       }}
 
       var els = {{
@@ -1487,11 +2291,25 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         ledgerDbBadge: document.getElementById("ledger-db-badge"),
         ledgerDbLabel: document.getElementById("ledger-db-label"),
         ledgerGcsBadge: document.getElementById("ledger-gcs-badge"),
+        computeDrawerToggle: document.getElementById("compute-drawer-toggle"),
+        computeMetadataDrawer: document.getElementById("compute-metadata-drawer"),
+        metaProjectId: document.getElementById("meta-project-id"),
+        metaMachineType: document.getElementById("meta-machine-type"),
+        metaCpuPlatform: document.getElementById("meta-cpu-platform"),
+        metaInstanceId: document.getElementById("meta-instance-id"),
+        metaImage: document.getElementById("meta-image"),
+        metaPrivateIp: document.getElementById("meta-private-ip"),
+        metaExternalIp: document.getElementById("meta-external-ip"),
+        metaNetworkTags: document.getElementById("meta-network-tags"),
+        metaFinopsLabels: document.getElementById("meta-finops-labels"),
         flagshipAddBtn: document.getElementById("flagship-add-btn"),
         flagshipNote: document.getElementById("flagship-quote-note"),
         searchInput: document.getElementById("catalog-search"),
         searchClearBtn: document.getElementById("search-clear-btn"),
         categoryFilters: document.getElementById("category-filters"),
+        activeTagBar: document.getElementById("active-tag-bar"),
+        activeTagName: document.getElementById("active-tag-name"),
+        tagClearBtn: document.getElementById("tag-clear-btn"),
         catalogCount: document.getElementById("catalog-count"),
         catalogLoading: document.getElementById("catalog-loading"),
         catalogError: document.getElementById("catalog-error"),
@@ -1588,17 +2406,122 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         }}
       }}
 
+      function renderComputeMetadata(meta) {{
+        if (!meta || typeof meta !== "object") return;
+        state.compute = meta;
+        if (els.metaProjectId && meta.project_id) els.metaProjectId.textContent = String(meta.project_id);
+        if (els.metaMachineType) els.metaMachineType.textContent = String(meta.machine_type || "");
+        if (els.metaCpuPlatform) els.metaCpuPlatform.textContent = String(meta.cpu_platform || "");
+        if (els.metaInstanceId) els.metaInstanceId.textContent = String(meta.instance_id || "");
+        if (els.metaImage) els.metaImage.textContent = String(meta.image || "");
+        if (els.metaPrivateIp) els.metaPrivateIp.textContent = String(meta.private_ip || "");
+        if (els.metaExternalIp) els.metaExternalIp.textContent = String(meta.external_ip_status || "");
+
+        if (els.metaNetworkTags) {{
+          els.metaNetworkTags.textContent = "";
+          var tags = Array.isArray(meta.network_tags) ? meta.network_tags : [];
+          for (var i = 0; i < tags.length; i++) {{
+            var chip = document.createElement("span");
+            chip.className = "meta-chip";
+            chip.textContent = String(tags[i]);
+            els.metaNetworkTags.appendChild(chip);
+          }}
+        }}
+
+        if (els.metaFinopsLabels) {{
+          els.metaFinopsLabels.textContent = "";
+          var attrs = meta.instance_labels_attr && typeof meta.instance_labels_attr === "object"
+            ? meta.instance_labels_attr
+            : {{}};
+          var keys = Object.keys(attrs);
+          for (var j = 0; j < keys.length; j++) {{
+            var attrChip = document.createElement("span");
+            attrChip.className = "meta-chip meta-chip-mono";
+            attrChip.textContent = keys[j] + "=" + String(attrs[keys[j]]);
+            els.metaFinopsLabels.appendChild(attrChip);
+          }}
+        }}
+      }}
+
+      function buildLabelButton(lbl) {{
+        var btn = document.createElement("button");
+        btn.type = "button";
+        var active = state.tag === lbl;
+        btn.className = "etiqueta-btn" + (active ? " is-active" : "");
+        btn.setAttribute("data-tag", lbl);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+        btn.textContent = lbl;
+        return btn;
+      }}
+
+      function buildSpecGridItems(container, specs) {{
+        container.textContent = "";
+        var list = Array.isArray(specs) ? specs : [];
+        for (var i = 0; i < list.length; i++) {{
+          var pair = list[i];
+          if (!Array.isArray(pair) || pair.length < 2) continue;
+          var wrap = document.createElement("div");
+          wrap.className = "spec-kv";
+          var dt = document.createElement("dt");
+          dt.textContent = String(pair[0]);
+          var dd = document.createElement("dd");
+          dd.textContent = String(pair[1]);
+          wrap.appendChild(dt);
+          wrap.appendChild(dd);
+          container.appendChild(wrap);
+        }}
+      }}
+
+      function syncTagState() {{
+        if (els.activeTagBar && els.activeTagName) {{
+          els.activeTagBar.hidden = !state.tag;
+          els.activeTagName.textContent = state.tag;
+        }}
+        var tagBtns = document.querySelectorAll("button[data-tag]");
+        for (var i = 0; i < tagBtns.length; i++) {{
+          var val = tagBtns[i].getAttribute("data-tag") || "";
+          var active = Boolean(state.tag) && val === state.tag;
+          tagBtns[i].className = "etiqueta-btn" + (active ? " is-active" : "");
+          tagBtns[i].setAttribute("aria-pressed", active ? "true" : "false");
+        }}
+      }}
+
+      function itemMatchesQuery(item, q) {{
+        if (!q) return true;
+        if (
+          normalizeText(item.id).indexOf(q) !== -1 ||
+          normalizeText(item.name).indexOf(q) !== -1 ||
+          normalizeText(item.brand).indexOf(q) !== -1 ||
+          normalizeText(item.category).indexOf(q) !== -1 ||
+          normalizeText(item.warranty).indexOf(q) !== -1
+        ) {{
+          return true;
+        }}
+        var specs = Array.isArray(item.specs) ? item.specs : [];
+        for (var i = 0; i < specs.length; i++) {{
+          if (
+            Array.isArray(specs[i]) &&
+            (normalizeText(specs[i][0]).indexOf(q) !== -1 || normalizeText(specs[i][1]).indexOf(q) !== -1)
+          ) {{
+            return true;
+          }}
+        }}
+        var labels = Array.isArray(item.labels) ? item.labels : [];
+        for (var j = 0; j < labels.length; j++) {{
+          if (normalizeText(labels[j]).indexOf(q) !== -1) return true;
+        }}
+        return false;
+      }}
+
       function renderCatalog() {{
         var q = normalizeText(state.query.trim());
         var filtered = [];
         for (var i = 0; i < state.items.length; i++) {{
           var item = state.items[i];
           var catOk = state.category === "ALL" || item.category === state.category;
-          var textOk = !q ||
-            normalizeText(item.id).indexOf(q) !== -1 ||
-            normalizeText(item.name).indexOf(q) !== -1 ||
-            normalizeText(item.category).indexOf(q) !== -1;
-          if (catOk && textOk) filtered.push(item);
+          var tagOk = !state.tag || (Array.isArray(item.labels) && item.labels.indexOf(state.tag) !== -1);
+          var textOk = itemMatchesQuery(item, q);
+          if (catOk && tagOk && textOk) filtered.push(item);
         }}
 
         els.searchClearBtn.hidden = !state.query;
@@ -1608,6 +2531,7 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         if (filtered.length === 0) {{
           els.catalogTableWrap.hidden = true;
           els.catalogEmpty.hidden = false;
+          syncTagState();
           return;
         }}
 
@@ -1616,7 +2540,9 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
 
         for (var j = 0; j < filtered.length; j++) {{
           var prod = filtered[j];
+          var isSpecOpen = Boolean(state.openSpecs[prod.id]);
           var tr = document.createElement("tr");
+          tr.className = "catalog-row";
           tr.setAttribute("data-sku", prod.id);
 
           var tdSku = document.createElement("td");
@@ -1633,15 +2559,52 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
           nameDiv.textContent = prod.name;
           var catDiv = document.createElement("div");
           catDiv.className = "prod-cat";
-          catDiv.textContent = prod.category;
+          catDiv.textContent = (prod.brand || "AndesRetail") + " · " + prod.category + " · " + (prod.warranty || "Garantía 12 meses");
           tdName.appendChild(nameDiv);
           tdName.appendChild(catDiv);
+
+          var specs = Array.isArray(prod.specs) ? prod.specs : [];
+          if (specs.length > 0) {{
+            var summaryParts = [];
+            for (var sIdx = 0; sIdx < Math.min(2, specs.length); sIdx++) {{
+              if (Array.isArray(specs[sIdx]) && specs[sIdx].length >= 2) {{
+                summaryParts.push(String(specs[sIdx][1]));
+              }}
+            }}
+            if (summaryParts.length > 0) {{
+              var summaryDiv = document.createElement("div");
+              summaryDiv.className = "prod-summary";
+              summaryDiv.textContent = summaryParts.join(" · ");
+              tdName.appendChild(summaryDiv);
+            }}
+          }}
+
+          var labelsDiv = document.createElement("div");
+          labelsDiv.className = "prod-labels";
+          var stockPill = document.createElement("span");
+          if (prod.stock <= 0) {{
+            stockPill.className = "stock-pill stock-pill-warn";
+            stockPill.textContent = "Sin stock";
+          }} else if (prod.stock <= 20) {{
+            stockPill.className = "stock-pill stock-pill-warn";
+            stockPill.textContent = "Stock limitado";
+          }} else {{
+            stockPill.className = "stock-pill stock-pill-ok";
+            stockPill.textContent = "Stock óptimo";
+          }}
+          labelsDiv.appendChild(stockPill);
+
+          var labels = Array.isArray(prod.labels) ? prod.labels : [];
+          for (var lIdx = 0; lIdx < labels.length; lIdx++) {{
+            labelsDiv.appendChild(buildLabelButton(labels[lIdx]));
+          }}
+          tdName.appendChild(labelsDiv);
 
           var tdStock = document.createElement("td");
           tdStock.setAttribute("data-label", "Stock");
           tdStock.className = "num-col";
           var stockSpan = document.createElement("span");
-          stockSpan.className = (prod.stock > 0 ? "stock-ok" : "stock-warn") + " tabular";
+          stockSpan.className = (prod.stock > 20 ? "stock-ok" : "stock-warn") + " tabular";
           stockSpan.textContent = prod.stock > 0 ? (prod.stock + " uds") : "Agotado";
           tdStock.appendChild(stockSpan);
 
@@ -1656,6 +2619,9 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
           var tdAction = document.createElement("td");
           tdAction.setAttribute("data-label", "Cotizar");
           tdAction.className = "action-col";
+          var actionsWrap = document.createElement("div");
+          actionsWrap.className = "row-actions";
+
           var addBtn = document.createElement("button");
           addBtn.type = "button";
           addBtn.className = "btn-secondary row-add-btn";
@@ -1667,7 +2633,18 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
           }} else {{
             addBtn.textContent = inCartQty > 0 ? ("Agregar (" + inCartQty + ")") : "Agregar";
           }}
-          tdAction.appendChild(addBtn);
+
+          var specBtn = document.createElement("button");
+          specBtn.type = "button";
+          specBtn.className = "btn-ghost row-spec-btn" + (isSpecOpen ? " is-active" : "");
+          specBtn.setAttribute("data-spec-sku", prod.id);
+          specBtn.setAttribute("aria-expanded", isSpecOpen ? "true" : "false");
+          specBtn.setAttribute("aria-controls", "ficha-" + prod.id);
+          specBtn.textContent = isSpecOpen ? "Ocultar ficha" : "Ficha técnica";
+
+          actionsWrap.appendChild(addBtn);
+          actionsWrap.appendChild(specBtn);
+          tdAction.appendChild(actionsWrap);
 
           tr.appendChild(tdSku);
           tr.appendChild(tdName);
@@ -1675,7 +2652,58 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
           tr.appendChild(tdPrice);
           tr.appendChild(tdAction);
           els.catalogTbody.appendChild(tr);
+
+          var detailTr = document.createElement("tr");
+          detailTr.className = "spec-detail-row";
+          detailTr.id = "ficha-" + prod.id;
+          detailTr.setAttribute("data-detail-for", prod.id);
+          detailTr.hidden = !isSpecOpen;
+
+          var detailTd = document.createElement("td");
+          detailTd.colSpan = 5;
+
+          var panel = document.createElement("div");
+          panel.className = "spec-panel";
+          panel.setAttribute("role", "region");
+          panel.setAttribute("aria-label", "Ficha técnica de " + prod.name);
+
+          var panelHead = document.createElement("div");
+          panelHead.className = "spec-panel-head";
+
+          var headCopy = document.createElement("div");
+          var kicker = document.createElement("span");
+          kicker.className = "spec-panel-kicker";
+          kicker.textContent = "Ficha técnica · " + prod.id;
+          var titleH4 = document.createElement("h4");
+          titleH4.textContent = prod.name;
+          var subP = document.createElement("p");
+          subP.className = "spec-panel-sub";
+          subP.textContent = (prod.brand || "AndesRetail") + " · " + prod.category + " · " + (prod.warranty || "Garantía 12 meses");
+          headCopy.appendChild(kicker);
+          headCopy.appendChild(titleH4);
+          headCopy.appendChild(subP);
+
+          var closeBtn = document.createElement("button");
+          closeBtn.type = "button";
+          closeBtn.className = "btn-ghost spec-close-btn";
+          closeBtn.setAttribute("data-close-spec", prod.id);
+          closeBtn.setAttribute("aria-label", "Cerrar ficha técnica de " + prod.name);
+          closeBtn.textContent = "Cerrar";
+
+          panelHead.appendChild(headCopy);
+          panelHead.appendChild(closeBtn);
+
+          var specGrid = document.createElement("dl");
+          specGrid.className = "spec-detail-grid";
+          buildSpecGridItems(specGrid, specs);
+
+          panel.appendChild(panelHead);
+          panel.appendChild(specGrid);
+          detailTd.appendChild(panel);
+          detailTr.appendChild(detailTd);
+          els.catalogTbody.appendChild(detailTr);
         }}
+        syncTagState();
       }}
 
       function updateFlagship() {{
@@ -1683,15 +2711,31 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         if (!first || !els.flagshipAddBtn) return;
         var skuEl = document.getElementById("flagship-sku");
         var catEl = document.getElementById("flagship-category");
+        var brandEl = document.getElementById("flagship-brand");
+        var warrantyEl = document.getElementById("flagship-warranty");
         var headEl = document.getElementById("flagship-heading");
         var stockEl = document.getElementById("flagship-stock");
+        var labelsEl = document.getElementById("flagship-labels");
+        var specsEl = document.getElementById("flagship-specs");
         var priceEl = document.getElementById("flagship-price");
         if (skuEl) skuEl.textContent = "SKU " + first.id;
         if (catEl) catEl.textContent = first.category;
+        if (brandEl) brandEl.textContent = first.brand || "AndesRetail";
+        if (warrantyEl) warrantyEl.textContent = first.warranty || "Garantía 12 meses";
         if (headEl) headEl.textContent = first.name;
         if (stockEl) {{
           stockEl.textContent = "Inventario verificado: " +
             (first.stock > 0 ? (first.stock + " unidades disponibles.") : "Agotado en inventario.");
+        }}
+        if (labelsEl) {{
+          labelsEl.textContent = "";
+          var labels = Array.isArray(first.labels) ? first.labels : [];
+          for (var i = 0; i < labels.length; i++) {{
+            labelsEl.appendChild(buildLabelButton(labels[i]));
+          }}
+        }}
+        if (specsEl) {{
+          buildSpecGridItems(specsEl, first.specs);
         }}
         if (priceEl) priceEl.textContent = formatPen(first.price_pen);
         els.flagshipAddBtn.setAttribute("data-add-sku", first.id);
@@ -1707,6 +2751,7 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         if (els.flagshipNote) {{
           els.flagshipNote.textContent = qty > 0 ? ("En cotizador: " + qty + " ud(s).") : "";
         }}
+        syncTagState();
       }}
 
       function setQuoteFeedback(text, isWarn) {{
@@ -1938,14 +2983,22 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
               );
             }}
 
+            if (data.compute) {{
+              renderComputeMetadata(data.compute);
+            }}
+
             if (Array.isArray(data.items)) {{
               state.items = data.items.map(function (it) {{
                 return {{
                   id: String(it.id || ""),
                   name: String(it.name || ""),
+                  brand: String(it.brand || "AndesRetail"),
                   category: String(it.category || "General"),
+                  warranty: String(it.warranty || "Garantía 12 meses"),
                   price_pen: Math.round(Number(it.price_pen || 0) * 100) / 100,
-                  stock: Math.max(0, parseInt(it.stock || 0, 10))
+                  stock: Math.max(0, parseInt(it.stock || 0, 10)),
+                  specs: Array.isArray(it.specs) ? it.specs : [],
+                  labels: Array.isArray(it.labels) ? it.labels : []
                 }};
               }});
               renderCategories();
@@ -2007,19 +3060,82 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
         renderCatalog();
       }});
 
+      if (els.computeDrawerToggle && els.computeMetadataDrawer) {{
+        els.computeDrawerToggle.addEventListener("click", function () {{
+          var nextHidden = !els.computeMetadataDrawer.hidden;
+          els.computeMetadataDrawer.hidden = nextHidden;
+          els.computeDrawerToggle.setAttribute("aria-expanded", nextHidden ? "false" : "true");
+          els.computeDrawerToggle.textContent = nextHidden ? "Ver detalle" : "Ocultar detalle";
+        }});
+      }}
+
       els.resetFiltersBtn.addEventListener("click", function () {{
         state.query = "";
         state.category = "ALL";
+        state.tag = "";
         els.searchInput.value = "";
         renderCategories();
         renderCatalog();
         els.searchInput.focus();
       }});
 
+      if (els.tagClearBtn) {{
+        els.tagClearBtn.addEventListener("click", function () {{
+          state.tag = "";
+          renderCatalog();
+          els.searchInput.focus();
+        }});
+      }}
+
+      function findSpecButton(sku) {{
+        var btns = els.catalogTbody.querySelectorAll("button[data-spec-sku]");
+        for (var i = 0; i < btns.length; i++) {{
+          if (btns[i].getAttribute("data-spec-sku") === sku) return btns[i];
+        }}
+        return null;
+      }}
+
+      function toggleSpecPanel(sku, forceClose, restoreFocus) {{
+        if (!sku) return;
+        var nextOpen = forceClose ? false : !state.openSpecs[sku];
+        if (nextOpen) {{
+          state.openSpecs[sku] = true;
+          state.lastSpecSku = sku;
+        }} else {{
+          delete state.openSpecs[sku];
+        }}
+        var row = document.getElementById("ficha-" + sku);
+        var btn = findSpecButton(sku);
+        if (row) row.hidden = !nextOpen;
+        if (btn) {{
+          btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+          btn.className = "btn-ghost row-spec-btn" + (nextOpen ? " is-active" : "");
+          btn.textContent = nextOpen ? "Ocultar ficha" : "Ficha técnica";
+          if (!nextOpen && restoreFocus) btn.focus();
+        }}
+      }}
+
       document.addEventListener("click", function (ev) {{
         var addBtn = ev.target.closest("button[data-add-sku]");
         if (addBtn && !addBtn.disabled) {{
           addSku(addBtn.getAttribute("data-add-sku"));
+          return;
+        }}
+        var specBtn = ev.target.closest("button[data-spec-sku]");
+        if (specBtn) {{
+          toggleSpecPanel(specBtn.getAttribute("data-spec-sku"), false, false);
+          return;
+        }}
+        var closeSpecBtn = ev.target.closest("button[data-close-spec]");
+        if (closeSpecBtn) {{
+          toggleSpecPanel(closeSpecBtn.getAttribute("data-close-spec"), true, true);
+          return;
+        }}
+        var tagBtn = ev.target.closest("button[data-tag]");
+        if (tagBtn) {{
+          var tagVal = tagBtn.getAttribute("data-tag") || "";
+          state.tag = (state.tag === tagVal) ? "" : tagVal;
+          renderCatalog();
         }}
       }});
 
@@ -2069,12 +3185,26 @@ def render_html(catalog: list[dict], db_status: str, gcs_status: str) -> str:
 
       document.addEventListener("keydown", function (ev) {{
         if (ev.key === "Escape" && ev.target !== els.searchInput) {{
+          var openKeys = Object.keys(state.openSpecs);
+          if (openKeys.length > 0) {{
+            var targetFocusSku = state.lastSpecSku || openKeys[0];
+            var insideDetail = ev.target && ev.target.closest ? ev.target.closest(".spec-detail-row") : null;
+            for (var i = 0; i < openKeys.length; i++) {{
+              toggleSpecPanel(openKeys[i], true, false);
+            }}
+            if (insideDetail && targetFocusSku) {{
+              var focusBtn = findSpecButton(targetFocusSku);
+              if (focusBtn) focusBtn.focus();
+            }}
+            return;
+          }}
           if (Object.keys(state.cart).length > 0) {{
             resetQuote("Cotizador reiniciado con Esc.");
           }}
         }}
       }});
 
+      renderComputeMetadata(state.compute);
       syncThemeButton();
       renderCategories();
       renderCatalog();
@@ -2101,13 +3231,45 @@ class AndesRetailHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
+        compute = get_compute_metadata()
         if parsed.path == "/health":
-            self._send_json(200, {"status": "UP", "instance": INSTANCE_NAME, "zone": INSTANCE_ZONE})
+            self._send_json(
+                200,
+                {
+                    "status": "UP",
+                    "instance": compute["instance_name"],
+                    "zone": compute["zone"],
+                    "compute": compute,
+                },
+            )
+            return
+
+        if parsed.path == "/api/metadata":
+            self._send_json(
+                200,
+                {
+                    "status": "OK",
+                    "project_id": compute["project_id"],
+                    "instance": compute["instance_name"],
+                    "zone": compute["zone"],
+                    "bucket": BUCKET_NAME,
+                    "compute": compute,
+                },
+            )
             return
 
         if parsed.path == "/api/catalog":
             catalog, db_status = fetch_catalog()
-            self._send_json(200, {"instance": INSTANCE_NAME, "zone": INSTANCE_ZONE, "db": db_status, "items": catalog})
+            self._send_json(
+                200,
+                {
+                    "instance": compute["instance_name"],
+                    "zone": compute["zone"],
+                    "db": db_status,
+                    "compute": compute,
+                    "items": catalog,
+                },
+            )
             return
 
         if parsed.path == "/stress":
@@ -2129,15 +3291,15 @@ class AndesRetailHandler(BaseHTTPRequestHandler):
                     "status": "cpu_load_completed",
                     "iterations": iterations,
                     "elapsed_sec": elapsed,
-                    "instance": INSTANCE_NAME,
-                    "zone": INSTANCE_ZONE,
+                    "instance": compute["instance_name"],
+                    "zone": compute["zone"],
                 },
             )
             return
 
         catalog, db_status = fetch_catalog()
         gcs_status = check_gcs_bucket()
-        page_bytes = render_html(catalog, db_status, gcs_status).encode("utf-8")
+        page_bytes = render_html(catalog, db_status, gcs_status, compute).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(page_bytes)))

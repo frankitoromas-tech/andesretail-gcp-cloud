@@ -7,13 +7,20 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 source "${SCRIPT_DIR}/00_env.sh"
 
+# Etiquetas FinOps estándar (GCP labels: minúsculas, guiones y dígitos) y metadata GCE
+GCP_LABELS="proyecto=andesretail,entorno=produccion,curso=servicios-cloud,seccion=43638,equipo=grupo-3"
+GCE_METADATA="app-name=andesretail-cyberdays,app-release=v2,proyecto=andesretail,entorno=produccion,curso=servicios-cloud,equipo=grupo-3,costo-centro=ecommerce"
+
 echo "==> [Fase 3.1] Creando Bucket en Cloud Storage (${BUCKET_NAME}) con versionado y acceso uniforme"
 gcloud storage buckets create "gs://${BUCKET_NAME}" \
   --location="${REGION}" \
   --uniform-bucket-level-access \
   --project="${PROJECT_ID}" --quiet || true
 
-gcloud storage buckets update "gs://${BUCKET_NAME}" --versioning --quiet
+gcloud storage buckets update "gs://${BUCKET_NAME}" \
+  --versioning \
+  --update-labels="${GCP_LABELS},capa=almacenamiento" \
+  --project="${PROJECT_ID}" --quiet
 gcloud storage cp "${ROOT_DIR}/app/server.py" "gs://${BUCKET_NAME}/app/server.py" --quiet
 printf '{"store":"AndesRetail S.A.","campaign":"Cyber Days","region":"%s"}\n' "${REGION}" > /tmp/andes_banner.json
 gcloud storage cp /tmp/andes_banner.json "gs://${BUCKET_NAME}/static/catalog_meta.json" --quiet
@@ -86,6 +93,73 @@ elif [[ "${EXISTING_PEERING_RANGES}" != *"peering-andesretail-sql"* ]]; then
     --project="${PROJECT_ID}" --quiet --force
 fi
 
+sync_sql_labels() {
+  # Cloud SQL GA (gcloud sql instances create/patch) no expone --labels; se sincroniza vía SQL Admin API v1beta4
+  local instance_name="$1"
+  local labels_csv="$2"
+  local current_json desired_payload patch_resp op_name http_code access_token
+
+  current_json=$(gcloud sql instances describe "${instance_name}" \
+    --project="${PROJECT_ID}" \
+    --format="json(settings.userLabels)")
+
+  desired_payload=$(python3 -c '
+import json, sys
+cur = (json.loads(sys.argv[1]).get("settings") or {}).get("userLabels") or {}
+desired = {}
+for item in sys.argv[2].split(","):
+    if "=" in item:
+        k, v = item.split("=", 1)
+        desired[k.strip()] = v.strip()
+merged = dict(cur)
+merged.update(desired)
+if merged == cur:
+    print("")
+else:
+    print(json.dumps({"settings": {"userLabels": merged}}))
+' "${current_json}" "${labels_csv}")
+
+  if [[ -z "${desired_payload}" ]]; then
+    echo "    -> Etiquetas FinOps de Cloud SQL (${instance_name}) ya sincronizadas."
+    return 0
+  fi
+
+  access_token=$(gcloud auth print-access-token)
+  if [[ -z "${access_token}" ]]; then
+    echo "ERROR: No se pudo obtener token OAuth para etiquetar ${instance_name}." >&2
+    return 1
+  fi
+
+  patch_resp=$(mktemp /tmp/andes_sql_patch_XXXXXX.json)
+  if ! http_code=$(curl -sS -o "${patch_resp}" -w "%{http_code}" \
+    -X PATCH \
+    -H "Authorization: Bearer ${access_token}" \
+    -H "Content-Type: application/json" \
+    -d "${desired_payload}" \
+    "https://sqladmin.googleapis.com/sql/v1beta4/projects/${PROJECT_ID}/instances/${instance_name}"); then
+    rm -f "${patch_resp}"
+    return 1
+  fi
+
+  if [[ ! "${http_code}" =~ ^2 ]]; then
+    echo "ERROR: Falló PATCH userLabels en ${instance_name} (HTTP ${http_code}):" >&2
+    cat "${patch_resp}" >&2
+    rm -f "${patch_resp}"
+    return 1
+  fi
+
+  op_name=$(python3 -c '
+import json, sys
+with open(sys.argv[1], "r", encoding="utf-8") as f:
+    print(json.load(f).get("name", ""))
+' "${patch_resp}")
+  rm -f "${patch_resp}"
+  if [[ -n "${op_name}" ]]; then
+    gcloud sql operations wait "${op_name}" --project="${PROJECT_ID}" --quiet >/dev/null
+  fi
+  echo "    -> Etiquetas FinOps aplicadas en Cloud SQL (${instance_name})."
+}
+
 if ! gcloud sql instances describe "${SQL_INSTANCE}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
   gcloud sql instances create "${SQL_INSTANCE}" \
     --database-version=MYSQL_8_0 \
@@ -99,6 +173,8 @@ if ! gcloud sql instances describe "${SQL_INSTANCE}" --project="${PROJECT_ID}" >
 else
   echo "    -> Instancia Cloud SQL ${SQL_INSTANCE} ya existe, reutilizando."
 fi
+
+sync_sql_labels "${SQL_INSTANCE}" "${GCP_LABELS},capa=datos"
 
 if ! gcloud sql databases describe "${DB_NAME}" \
   --instance="${SQL_INSTANCE}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
@@ -197,6 +273,8 @@ gcloud compute instance-templates create "tpl-andesretail-web-v1" \
   --no-address \
   --region="${REGION}" \
   --tags="andesretail-web" \
+  --labels="${GCP_LABELS},capa=computo" \
+  --metadata="${GCE_METADATA}" \
   --service-account="${SA_WEB_EMAIL}" \
   --scopes=cloud-platform \
   --image-family=debian-12 \

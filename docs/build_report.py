@@ -15,6 +15,7 @@ ROOT_DIR = os.path.dirname(DOCS_DIR)
 UTP_LOGO = os.path.join(DOCS_DIR, "logo_utp.svg")
 DIAG_ARCH = os.path.join(ROOT_DIR, "diagrams", "andesretail_architecture.png")
 DIAG_SEC = os.path.join(ROOT_DIR, "diagrams", "andesretail_security_iam.png")
+EVIDENCIA_WEB = os.path.join(DOCS_DIR, "evidencia_web_lb.png")
 OUT_PDF = os.path.join(DOCS_DIR, "Informe_Tecnico_AndesRetail_GCP.pdf")
 
 TOC_ITEMS = [
@@ -31,6 +32,9 @@ TOC_ITEMS = [
     ("toc_sec4", "Gobierno en Cloud IAM y Optimización de Costos", 1, "Gobierno en Cloud IAM y Optimización de Costos"),
     ("toc_sec4_1", "Principio de Mínimo Privilegio mediante Roles Personalizados", 2, "Principio de Mínimo Privilegio mediante Roles"),
     ("toc_sec4_2", "Simulación en Google Cloud Pricing Calculator y Estrategia FinOps", 2, "Simulación en Google Cloud Pricing Calculator"),
+    ("toc_sec5", "Ejecución Metodológica y Validación Operativa en Vivo", 1, "Ejecución Metodológica y Validación Operativa en Vivo"),
+    ("toc_sec5_1", "Mapeo entre las 4 Fases UTP y las 7 Etapas Operativas", 2, "Mapeo entre las 4 Fases UTP y las 7 Etapas Operativas"),
+    ("toc_sec5_2", "Resultados de Validación en Vivo, Metadata, Etiquetas FinOps y Estrés", 2, "Resultados de Validación en Vivo, Metadata, Etiquetas FinOps y Estrés"),
     ("toc_conc", "Conclusiones", 1, "Conclusiones"),
     ("toc_refs", "Referencias", 1, "Referencias"),
 ]
@@ -41,11 +45,13 @@ TOC_TABLES = [
     ("tbl3", "Tabla 3. Reglas de firewall restrictivas implementadas en la VPC personalizada", "Reglas de firewall restrictivas implementadas"),
     ("tbl4", "Tabla 4. Matriz de roles personalizados y permisos mínimos asignados en Cloud IAM", "Matriz de roles personalizados y permisos mínimos"),
     ("tbl5", "Tabla 5. Comparativa de costos mensuales estimados en us-central1 (On-Demand vs. Optimizado)", "Comparativa de costos mensuales estimados"),
+    ("tbl6", "Tabla 6. Validación en vivo, metadata de cómputo, etiquetas FinOps y prueba de estrés en GCP", "Validación en vivo, metadata de cómputo, etiquetas FinOps y prueba de estrés en GCP"),
 ]
 
 TOC_FIGURES = [
     ("fig1", "Figura 1. Arquitectura empresarial multi-zona y flujo de tráfico en Google Cloud Platform", "Arquitectura empresarial multi-zona y flujo"),
     ("fig2", "Figura 2. Matriz de seguridad perimetral en firewall VPC y segregación de roles en Cloud IAM", "Matriz de seguridad perimetral en firewall VPC"),
+    ("fig3", "Figura 3. Evidencia web en vivo de AndesRetail S.A. detrás del Global HTTP Load Balancer", "Evidencia web en vivo de AndesRetail S.A. detrás del Global HTTP Load Balancer"),
 ]
 
 
@@ -72,7 +78,7 @@ def render_toc_rows(entries: list, page_map: dict, is_section: bool = False) -> 
     return "\n".join(rows)
 
 
-def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str:
+def build_html(utp_b64: str, arch_b64: str, sec_b64: str, web_b64: str, page_map: dict) -> str:
     toc_sec_html = render_toc_rows(TOC_ITEMS, page_map, is_section=True)
     toc_tbl_html = render_toc_rows(TOC_TABLES, page_map, is_section=False)
     toc_fig_html = render_toc_rows(TOC_FIGURES, page_map, is_section=False)
@@ -366,6 +372,13 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
       width: 100%;
       height: auto;
       display: block;
+    }}
+    .apa-figure-img-wrap img.evidencia-web {{
+      width: auto;
+      max-width: 100%;
+      max-height: 130mm;
+      margin: 0 auto;
+      border: 0.6px solid #CBD5E1;
     }}
 
     /* REFERENCIAS APA 7 */
@@ -747,6 +760,74 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
       <p class="apa-note"><em>Nota.</em> Valores expresados en dólares estadounidenses (USD) para la región <code>us-central1</code> según cotización oficial en Google Cloud Pricing Calculator (resumen verificado en <a href="https://cloud.google.com/products/calculator/estimate-preview/CiQ5ZmIwYjNmZS03OGZkLTQ5NmEtOWMzYy0zYTlhN2QwMGQwYWIQAQ%3D%3D" style="color:inherit;text-decoration:none;overflow-wrap:anywhere;">https://cloud.google.com/products/calculator/estimate-preview/CiQ5ZmIwYjNmZS03OGZkLTQ5NmEtOWMzYy0zYTlhN2QwMGQwYWIQAQ%3D%3D</a>). Para la validación académica en vivo, los scripts despliegan instancias <code>e2-micro</code> y Cloud SQL <code>db-f1-micro</code> conservando idéntica topología de red, firewall, IAM y autoescalado con un consumo aproximado de $0,05 USD por hora de prueba.</p>
     </div>
 
+    <h1>Ejecución Metodológica y Validación Operativa en Vivo</h1>
+    <h2>Mapeo entre las 4 Fases UTP y las 7 Etapas Operativas</h2>
+    <p>Para garantizar trazabilidad directa entre los requerimientos de la guía académica y las compuertas reales de aprovisionamiento en la nube, las cuatro fases oficiales de la guía UTP (Fase 1 a Fase 4) se ejecutaron en orden secuencial mediante siete etapas operativas del ciclo Cloud. Cada etapa agrupa controles declarativos idempotentes, etiquetado de gobierno y verificación en vivo:</p>
+    <ol>
+      <li><strong>Gobernanza y APIs (Fase 1 UTP):</strong> validación de facturación activa en <code>project-6cbcc010-facf-444e-a88</code> y habilitación de las 9 APIs de GCP mediante <code>deploy/01_fase1_gobernanza.sh</code>.</li>
+      <li><strong>Redes VPC, NAT y Firewall (Fase 2 UTP):</strong> creación de <code>vpc-andesretail-prod</code>, subredes aisladas, Cloud Router, Cloud NAT y reglas restrictivas mediante <code>deploy/02_fase2_redes_vpc.sh</code>.</li>
+      <li><strong>Cómputo Elástico MIG y Load Balancer (Fase 3 UTP):</strong> definición de <code>tpl-andesretail-web-v1</code>, grupo regional <code>mig-andesretail-web</code> (<code>2</code> a <code>6</code> réplicas en <code>us-central1-a/b/c</code>), <code>hc-andesretail-http</code> y balanceador global <code>fr-andesretail-http</code>.</li>
+      <li><strong>Persistencia Cloud SQL y Storage (Fase 3 UTP):</strong> aprovisionamiento privado de <code>sql-andesretail-prod</code> (MySQL 8.0 sin IP pública en <code>10.121.0.3</code>), enlace <code>peering-andesretail-sql</code> y bucket versionado con el catálogo <code>AR-101</code> a <code>AR-104</code>.</li>
+      <li><strong>IAM Granular y Etiquetado FinOps (Fase 4 UTP):</strong> creación de tres roles personalizados de mínimo privilegio (<code>andesretailNetworkAdmin</code>, <code>andesretailDeveloper</code>, <code>andesretailAuditor</code>) y asignación uniforme de etiquetas FinOps en almacenamiento, datos, cómputo y observabilidad.</li>
+      <li><strong>Observabilidad, Metadata y Stress Test (Fase 4 UTP):</strong> despliegue del tablero de 4 paneles, alertas, <em>Uptime Check</em> global, lectura de metadata GCE en vivo en <code>/health</code> y <code>/api/metadata</code>, y prueba de carga con <code>deploy/stress_test.sh</code>.</li>
+      <li><strong>Optimización FinOps y Sustentación (Fase 4 UTP):</strong> contraste presupuestal en Google Cloud Pricing Calculator, protocolo de desmantelamiento con <code>deploy/cleanup_gcp.sh</code> y sustentación técnica del entorno funcional.</li>
+    </ol>
+
+    <h2>Resultados de Validación en Vivo, Metadata, Etiquetas FinOps y Estrés</h2>
+    <p>Una vez completado el despliegue en <code>project-6cbcc010-facf-444e-a88</code> (región <code>us-central1</code>), se ejecutaron pruebas funcionales de conectividad perimetral, inspección de metadata de instancia GCE y etiquetas FinOps, prueba de carga sostenida sobre el balanceador global y verificación de telemetría en Cloud Monitoring. La Tabla 6 resume las evidencias medidas en vivo y la Figura 3 muestra la interfaz productiva servida detrás del Global HTTP Load Balancer.</p>
+    <p>En el plano de aplicación y persistencia, el servicio <code>app/server.py</code> consulta directamente el servidor local de metadata GCE (<code>metadata.google.internal</code>) para exponer tipo de máquina (<code>e2-micro</code>), plataforma de CPU, identificador de instancia, dirección privada sin IP externa, etiquetas de red y atributos FinOps a través de <code>/health</code>, <code>/api/catalog</code> y <code>/api/metadata</code>. De forma paralela, la tabla <code>products</code> en Cloud SQL incorpora marca, garantía, especificaciones técnicas (<code>specs_json</code>) y etiquetas funcionales (<code>labels_json</code>) para los productos <code>AR-101</code> a <code>AR-104</code>, habilitando filtrado por categorías, ficha técnica desplegable y cotización interactiva con cálculo de IGV (18 %).</p>
+
+    <div class="apa-table-block">
+      <p class="apa-label">Tabla 6</p>
+      <p class="apa-title">Validación en vivo, metadata de cómputo, etiquetas FinOps y prueba de estrés en GCP (<code>project-6cbcc010-facf-444e-a88</code>)</p>
+      <table class="apa">
+        <thead>
+          <tr>
+            <th style="width:21%;">Componente / Prueba</th>
+            <th style="width:24%;">Recurso / Endpoint</th>
+            <th style="width:55%;">Resultado Verificado en Vivo</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Global HTTP LB y Perímetro</td>
+            <td><code>fr-andesretail-http</code><br/><code>http://136.81.11.13</code></td>
+            <td><code>HTTP 200</code> en <code>/</code>, <code>/health</code>, <code>/api/catalog</code> y <code>/api/metadata</code> (puerto <code>80</code> abierto); sondeo externo a <code>:22</code> y <code>:8080</code> bloqueado por firewall (<code>TIMEOUT</code>).</td>
+          </tr>
+          <tr>
+            <td>Cloud SQL Privado</td>
+            <td><code>sql-andesretail-prod</code><br/>IP <code>10.121.0.3</code></td>
+            <td><code>ipv4Enabled: false</code>, MySQL 8.0 con respaldo <code>03:00</code> y <em>binary log</em>; catálogo <code>AR-101</code> a <code>AR-104</code> con especificaciones técnicas y etiquetas FinOps.</td>
+          </tr>
+          <tr>
+            <td>Metadata GCE y Etiquetas FinOps</td>
+            <td><code>tpl-andesretail-web-v1</code>, <code>gs://</code>, Cloud SQL y alertas</td>
+            <td>Etiquetas <code>proyecto=andesretail</code>, <code>entorno=produccion</code>, <code>curso=servicios-cloud</code>, <code>seccion=43638</code>, <code>equipo=grupo-3</code> (más <code>capa</code>). Metadata GCE en vivo: <code>e2-micro</code>, <code>cpu-platform</code>, <code>instance-id</code>, <code>private-ip</code> y <code>network-tags</code>.</td>
+          </tr>
+          <tr>
+            <td>Autoescalado bajo Carga</td>
+            <td><code>mig-andesretail-web</code><br/><code>deploy/stress_test.sh</code></td>
+            <td><code>24</code> hilos / <code>300 s</code> en <code>/stress?n=25000</code>: escalamiento <code>2 -&gt; 4 -&gt; 6</code> réplicas en <code>us-central1-a/b/c</code>, pico <code>273,76 %</code> CPU en Cloud Monitoring y retorno a <code>2</code> tras <em>cool-down</em> (<code>90 s</code>).</td>
+          </tr>
+          <tr>
+            <td>Observabilidad y <em>Uptime Check</em></td>
+            <td><code>monitoring/dashboard.json</code><br/><code>uptime-andesretail-lb</code></td>
+            <td>Canal <code>U23243651@utp.edu.pe</code>, tablero de <code>4</code> paneles con ejes <code>Y1/Y2</code>, 2 alertas activas y <em>Uptime Check</em> global <code>6/6</code> ubicaciones (<code>150/150</code> exitosos).</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="apa-note"><em>Nota.</em> Valores medidos sobre los recursos activos en <code>project-6cbcc010-facf-444e-a88</code>. El pico de <code>273,76 %</code> en Cloud Monitoring refleja la ráfaga temporal de vCPU compartida en <code>e2-micro</code>.</p>
+    </div>
+
+    <div class="apa-figure-block">
+      <p class="apa-label">Figura 3</p>
+      <p class="apa-title">Evidencia web en vivo de AndesRetail S.A. detrás del Global HTTP Load Balancer</p>
+      <div class="apa-figure-img-wrap">
+        <img class="evidencia-web" src="data:image/png;base64,{web_b64}" alt="Evidencia web en vivo de AndesRetail S.A." />
+      </div>
+      <p class="apa-note"><em>Nota.</em> Captura de la aplicación web productiva servida desde <code>http://136.81.11.13</code> (<code>fr-andesretail-http</code>) sobre <code>mig-andesretail-web</code> en <code>us-central1</code>. Se observa el nodo Compute Engine activo, el enlace privado a Cloud SQL (<code>10.121.0.3</code>), el estado de Cloud Storage, el catálogo con especificaciones y el cotizador en soles (PEN).</p>
+    </div>
+
     <h1>Conclusiones</h1>
     <p>La arquitectura diseñada resuelve las causas raíz de indisponibilidad de AndesRetail S.A. mediante un Grupo de Instancias Administradas multi-zona capaz de absorber eventos como Cyber Days escalando automáticamente entre dos y seis réplicas según la carga de CPU. La eliminación de IPs públicas en cómputo y base de datos, el bloqueo explícito de SSH desde <code>0.0.0.0/0</code> y la definición de tres roles personalizados granulares en Cloud IAM consolidan una postura de mínimo privilegio verificable.</p>
     <p>En el plano financiero, la adopción de compromisos a un año (CUDs) sobre los componentes permanentes y la automatización de horarios de apagado en entornos de prueba establecen un gasto optimizado anualizado de $2.294,88 USD/año y generan un ahorro proyectado de $927,24 USD anuales (28,8 %) respecto al consumo bajo demanda, preservando la observabilidad continua mediante tableros y alertas activas en Cloud Monitoring.</p>
@@ -795,11 +876,19 @@ def render_pdf(html: str) -> None:
 def extract_page_map(pdf_path: str) -> dict:
     reader = PdfReader(pdf_path)
     page_texts = [unicodedata.normalize("NFKC", p.extract_text() or "") for p in reader.pages]
+    body_start = next(
+        (
+            i
+            for i, txt in enumerate(page_texts)
+            if i >= 2 and "Índice General" not in txt and "Índice de Tablas" not in txt
+        ),
+        2,
+    )
     targets = TOC_ITEMS + [(k, t, 0, s) for k, t, s in TOC_TABLES] + [(k, t, 0, s) for k, t, s in TOC_FIGURES]
     page_map = {}
     for key, _, _, needle in targets:
         norm_needle = unicodedata.normalize("NFKC", needle)
-        for idx in range(2, len(page_texts)):
+        for idx in range(body_start, len(page_texts)):
             normalized = " ".join(page_texts[idx].split())
             if norm_needle in normalized:
                 page_map[key] = str(idx + 1)
@@ -811,12 +900,13 @@ def main() -> None:
     utp_b64 = load_b64(UTP_LOGO)
     arch_b64 = load_b64(DIAG_ARCH)
     sec_b64 = load_b64(DIAG_SEC)
+    web_b64 = load_b64(EVIDENCIA_WEB)
 
     # Pass 1: render to resolve exact page numbers
-    render_pdf(build_html(utp_b64, arch_b64, sec_b64, {}))
+    render_pdf(build_html(utp_b64, arch_b64, sec_b64, web_b64, {}))
     page_map = extract_page_map(OUT_PDF)
     # Pass 2: render final PDF with exact page numbers in Índice General
-    render_pdf(build_html(utp_b64, arch_b64, sec_b64, page_map))
+    render_pdf(build_html(utp_b64, arch_b64, sec_b64, web_b64, page_map))
 
     print(f"PDF UTP + APA 7 generado con éxito: {OUT_PDF}")
     print("Mapa de páginas resuelto:", page_map)

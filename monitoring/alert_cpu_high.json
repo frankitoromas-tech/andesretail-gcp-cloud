@@ -23,5 +23,13 @@
     }
   ],
   "combiner": "OR",
-  "enabled": true
+  "enabled": true,
+  "userLabels": {
+    "proyecto": "andesretail",
+    "entorno": "produccion",
+    "curso": "servicios-cloud",
+    "seccion": "43638",
+    "equipo": "grupo-3",
+    "capa": "observabilidad"
+  }
 }
