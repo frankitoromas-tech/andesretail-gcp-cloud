@@ -1,4 +1,4 @@
-# Guion de Demostración en Vivo — Equipo de 3 Integrantes — AndesRetail S.A.
+# Guion de Demostración en Vivo: AndesRetail S.A. (Equipo de 3 Integrantes)
 
 - **Curso y Modalidad:** Servicios Cloud (Sección 43638 · UTP Virtual) · **Equipo de 3 integrantes** · **Duración sugerida:** 5 a 7 minutos
 - **Proyecto GCP:** `project-6cbcc010-facf-444e-a88` (región `us-central1`)
@@ -12,7 +12,7 @@
 
 ---
 
-## Escena 1: Fase 1 — Gobernanza y Diagrama Oficial (45 seg · Frank Vargas)
+## Escena 1 (Fase 1): Gobernanza y Diagrama Oficial (45 seg · Frank Vargas)
 1. Mostrar [andesretail_architecture.drawio](../diagrams/andesretail_architecture.drawio) (o [andesretail_architecture.png](../diagrams/andesretail_architecture.png) / Figura 1 en [Informe_Tecnico_AndesRetail_GCP.pdf](Informe_Tecnico_AndesRetail_GCP.pdf)) recorriendo el flujo de tráfico: Usuario -> Global External HTTP Load Balancer (`fr-andesretail-http`) -> VPC Custom (`vpc-andesretail-prod`) -> Subred Pública (`subnet-public-edge`, `router-andesretail` + `nat-andesretail-prod`) / Subred Privada (`subnet-private-app`, MIG multizona `mig-andesretail-web`) -> Cloud SQL MySQL 8.0 privado (`sql-andesretail-prod` por *Private Service Access*) + Cloud Storage (`andesretail-assets-project-6cbcc010-facf-444e-a88`).
 2. En **Google Cloud Shell**, fijar el proyecto activo, otorgar permisos y ejecutar la Fase 1:
    ```bash
@@ -22,7 +22,7 @@
    ```
 3. **Verificación:** Confirmar facturación activa (`billingEnabled=True`), región `us-central1` y habilitación de las 9 APIs (`compute`, `sqladmin`, `servicenetworking`, `storage`, `monitoring`, `logging`, `iam`, `iap`, `cloudresourcemanager`).
 
-## Escena 2: Fase 2 — Redes VPC, Cloud NAT y Firewall Restrictivo (1 min · Frank Vargas)
+## Escena 2 (Fase 2): Redes VPC, Cloud NAT y Firewall Restrictivo (1 min · Frank Vargas)
 1. Ejecutar `./deploy/02_fase2_redes_vpc.sh`.
 2. En **GCP Console -> VPC Network -> `vpc-andesretail-prod`** (`--subnet-mode=custom`, BGP `regional`), validar:
    - **Subredes:** `subnet-public-edge` (`10.10.1.0/24`) y `subnet-private-app` (`10.10.2.0/24`, con *Private IP Google Access* activo).
@@ -32,12 +32,12 @@
      - `fw-andesretail-allow-iap-ssh` (prioridad `950`, `ALLOW`, `tcp:22`, origen Identity-Aware Proxy `35.235.240.0/20`).
      - `fw-andesretail-deny-ssh-internet` (prioridad `1000`, `DENY`, `tcp:22`, origen `0.0.0.0/0`).
 
-## Escena 3: Fase 3 — Cómputo Multizona, Cloud SQL Privado y Cloud Storage (1.5 min · Maricielo Caballero)
+## Escena 3 (Fase 3): Cómputo Multizona, Cloud SQL Privado y Cloud Storage (1.5 min · Maricielo Caballero)
 1. Ejecutar `./deploy/03_fase3_computo_datos.sh` (~4–6 min por Cloud SQL y ~3–5 min de propagación del Load Balancer; alternativa para desplegar Fases 1–4 de una vez: `./deploy/deploy_gcp.sh`).
-2. Abrir `http://<LB_IP>` (`fr-andesretail-http`) en el navegador y comprobar:
-   - Tienda **AndesRetail S.A. — Cyber Days Cloud**, endpoint `/health` (`status: UP`) y `/api/catalog` (4 productos servidos desde MySQL).
-   - Recargar 2–3 veces para evidenciar rotación entre instancias y zonas (`us-central1-a`, `us-central1-b`, `us-central1-c`).
-   - En la cabecera de telemetría: `Proyecto: project-6cbcc010-facf-444e-a88`, `Cloud SQL: CONECTADO (Cloud SQL Private IP: 10.x.x.x)` y `Cloud Storage: CONECTADO (gs://andesretail-assets-project-6cbcc010-facf-444e-a88 · 2 objetos)`.
+2. Abrir `http://136.81.11.13` (`fr-andesretail-http`) en el navegador y comprobar:
+   - Plataforma **AndesRetail Cyber Days** (tema editorial con `Cotizador Rápido`, filtros de catálogo y selector `Modo oscuro`), endpoint `/health` (`status: UP`) y `/api/catalog` (4 productos servidos desde MySQL).
+   - Pulsar **Probar balanceo MIG** (o recargar 2–3 veces) para evidenciar rotación sin cortes entre instancias y zonas (`us-central1-a`, `us-central1-b`, `us-central1-c`).
+   - En el panel **Infraestructura Cloud Activa**: `project-6cbcc010-facf-444e-a88`, `Cloud SQL (IP privada): CONECTADO (Cloud SQL Private IP: 10.121.0.3)` y `Bucket Cloud Storage: CONECTADO (gs://andesretail-assets-project-6cbcc010-facf-444e-a88 · 2 objetos)`.
 3. Confirmar en **GCP Console**:
    - **Compute Engine -> VM instances / Instance groups:** VMs `e2-micro` (Debian 12, plantilla `tpl-andesretail-web-v1`) con *External IP: None*, en `mig-andesretail-web` (`2–6` réplicas, *health check* `hc-andesretail-http` en `:8080/health`, autoescalado `CPU > 70%`, *cool-down* `90 s`).
    - **SQL -> `sql-andesretail-prod`:** MySQL 8.0 (`db-f1-micro`), solo IP privada vía `peering-andesretail-sql` (`/16`), base `andesretail_db`, respaldos diarios a las `03:00` y *binary logging* activo.
@@ -50,7 +50,7 @@
    ./deploy/04_fase4_iam_monitoring.sh
    ./deploy/stress_test.sh
    ```
-   - `stress_test.sh` envía tráfico con `24` hilos durante `210 s` a `http://<LB_IP>/stress?n=25000` e imprime cada `15 s` el número de réplicas activas en `mig-andesretail-web`.
+   - `stress_test.sh` envía tráfico con `24` hilos durante `300 s` a `http://136.81.11.13/stress?n=25000` e imprime cada `15 s` el número de réplicas activas en `mig-andesretail-web`.
 2. En **Compute Engine -> Instance groups -> `mig-andesretail-web` -> Monitoring**, verificar que la CPU supera el **70 %** y el MIG escala automáticamente de `2` hasta `3–6` instancias.
 3. En **Monitoring**:
    - **Dashboards:** abrir `AndesRetail S.A. - Producción GCP (MIG + LB + Cloud SQL)` (CPU MIG, Peticiones/Latencia LB, Tamaño del MIG y CPU/Conexiones Cloud SQL).
@@ -62,7 +62,7 @@
    - `AndesRetail Desarrollador` (`andesretailDeveloper`) -> `sa-perfil-developer@project-6cbcc010-facf-444e-a88.iam.gserviceaccount.com`
    - `AndesRetail Auditor` (`andesretailAuditor`) -> `sa-perfil-auditor@project-6cbcc010-facf-444e-a88.iam.gserviceaccount.com`
    - Junto con `sa-andesretail-web` acotado a `roles/logging.logWriter`, `roles/monitoring.metricWriter` y `roles/storage.objectViewer` en el bucket.
-2. Mostrar la **Tabla 5** en [Informe_Tecnico_AndesRetail_GCP.pdf](Informe_Tecnico_AndesRetail_GCP.pdf), la captura verificada [evidencia_pricing_calculator.png](evidencia_pricing_calculator.png) y el enlace en vivo [Google Cloud Pricing Calculator — Estimate Summary](https://cloud.google.com/products/calculator/estimate-preview/CiQ5ZmIwYjNmZS03OGZkLTQ5NmEtOWMzYy0zYTlhN2QwMGQwYWIQAQ%3D%3D) ([Calculadora interactiva](https://cloud.google.com/products/calculator?dl=CjhDaVE1Wm1Jd1lqTm1aUzAzT0daa0xUUTVObUV0T1dNell5MHpZVGxoTjJRd01HUXdZV0lRQVE9PRAOGiQ1MEQ2OTE1NC02MTNFLTRCQjAtQUVEQS0zRDU5OTBGRUI2ODg)):
+2. Mostrar la **Tabla 5** en [Informe_Tecnico_AndesRetail_GCP.pdf](Informe_Tecnico_AndesRetail_GCP.pdf), la captura verificada [evidencia_pricing_calculator.png](evidencia_pricing_calculator.png) y el enlace en vivo [Google Cloud Pricing Calculator: Estimate Summary](https://cloud.google.com/products/calculator/estimate-preview/CiQ5ZmIwYjNmZS03OGZkLTQ5NmEtOWMzYy0zYTlhN2QwMGQwYWIQAQ%3D%3D) ([Calculadora interactiva](https://cloud.google.com/products/calculator?dl=CjhDaVE1Wm1Jd1lqTm1aUzAzT0daa0xUUTVObUV0T1dNell5MHpZVGxoTjJRd01HUXdZV0lRQVE9PRAOGiQ1MEQ2OTE1NC02MTNFLTRCQjAtQUVEQS0zRDU5OTBGRUI2ODg)):
    - En `us-central1`, el costo mensual baja de **`$268,51 USD/mes`** (*On-Demand*) a **`$191,24 USD/mes`** optimizado mediante **CUDs a 1 año** (`Compute Engine 2 × e2-standard-2` y `Cloud SQL db-standard-2`), encendido programado `240 h/mes` en Dev/QA (`e2-medium`) y *Lifecycle* a Nearline en Cloud Storage.
    - **Ahorro neto:** **`$77,27 USD/mes`** (**`28,8 %`**) y gasto anual optimizado de **`$2.294,88 USD/año`** (ahorro anual de `$927,24 USD/año`; el despliegue de prueba académica con `e2-micro` y `db-f1-micro` consume ~$0,05 USD/hora).
 

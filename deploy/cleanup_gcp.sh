@@ -18,8 +18,8 @@ gcloud compute forwarding-rules delete fr-andesretail-http --global --project="$
 gcloud compute target-http-proxies delete proxy-andesretail-http --project="${PROJECT_ID}" --quiet || true
 gcloud compute url-maps delete urlmap-andesretail --project="${PROJECT_ID}" --quiet || true
 gcloud compute backend-services delete bs-andesretail-web --global --project="${PROJECT_ID}" --quiet || true
-gcloud compute health-checks delete hc-andesretail-http --project="${PROJECT_ID}" --quiet || true
 gcloud compute instance-groups managed delete mig-andesretail-web --region="${REGION}" --project="${PROJECT_ID}" --quiet || true
+gcloud compute health-checks delete hc-andesretail-http --project="${PROJECT_ID}" --quiet || true
 gcloud compute instance-templates delete tpl-andesretail-web-v1 --project="${PROJECT_ID}" --quiet || true
 
 echo "==> Eliminando Cloud SQL y Cloud Storage..."
@@ -27,7 +27,16 @@ gcloud sql instances delete sql-andesretail-prod --project="${PROJECT_ID}" --qui
 gcloud storage rm -r "gs://andesretail-assets-${PROJECT_ID}" --quiet || true
 
 echo "==> Eliminando VPC Peering, Cloud NAT, Router, Firewall, Subredes y VPC..."
-gcloud services vpc-peerings delete --service=servicenetworking.googleapis.com --network="${VPC_NAME}" --project="${PROJECT_ID}" --quiet || true
+for attempt in 1 2 3 4 5; do
+  if gcloud services vpc-peerings delete --service=servicenetworking.googleapis.com --network="${VPC_NAME}" --project="${PROJECT_ID}" --quiet 2>/dev/null; then
+    break
+  fi
+  if ! gcloud services vpc-peerings list --network="${VPC_NAME}" --service=servicenetworking.googleapis.com --project="${PROJECT_ID}" --format="value(peering)" 2>/dev/null | grep -q .; then
+    break
+  fi
+  echo "    Esperando liberación de VPC peering tras eliminar Cloud SQL (intento ${attempt}/5)..."
+  sleep 10
+done
 gcloud compute addresses delete peering-andesretail-sql --global --project="${PROJECT_ID}" --quiet || true
 gcloud compute routers nats delete nat-andesretail-prod --router=router-andesretail --region="${REGION}" --project="${PROJECT_ID}" --quiet || true
 gcloud compute routers delete router-andesretail --region="${REGION}" --project="${PROJECT_ID}" --quiet || true
@@ -45,6 +54,34 @@ done
 for UP in $(gcloud monitoring uptime list-configs --project="${PROJECT_ID}" --filter='displayName="uptime-andesretail-lb"' --format="value(name)" 2>/dev/null || true); do
   gcloud monitoring uptime delete "${UP}" --project="${PROJECT_ID}" --quiet || true
 done
+ACCESS_TOKEN=$(gcloud auth print-access-token 2>/dev/null || true)
+if [[ -n "${ACCESS_TOKEN}" ]]; then
+  CHANNELS_JSON=$(mktemp /tmp/andes_cleanup_channels_XXXXXX.json)
+  LIST_HTTP=$(curl -sS -o "${CHANNELS_JSON}" -w "%{http_code}" \
+    -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+    "https://monitoring.googleapis.com/v3/projects/${PROJECT_ID}/notificationChannels" || true)
+  if [[ "${LIST_HTTP}" =~ ^2 ]]; then
+    while IFS= read -r CH_NAME; do
+      [[ -z "${CH_NAME}" ]] && continue
+      DEL_HTTP=$(curl -sS -o /dev/null -w "%{http_code}" -X DELETE \
+        -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+        "https://monitoring.googleapis.com/v3/${CH_NAME}?force=true" || true)
+      if [[ ! "${DEL_HTTP}" =~ ^2 ]]; then
+        echo "    Aviso: no se pudo eliminar canal ${CH_NAME} (HTTP ${DEL_HTTP})." >&2
+      fi
+    done < <(python3 -c '
+import json, sys
+with open(sys.argv[1], "r", encoding="utf-8") as f:
+    data = json.load(f)
+for ch in data.get("notificationChannels", []):
+    if ch.get("type") == "email" and (ch.get("displayName") or "").startswith("Alertas AndesRetail"):
+        name = ch.get("name", "")
+        if name:
+            print(name)
+' "${CHANNELS_JSON}")
+  fi
+  rm -f "${CHANNELS_JSON}"
+fi
 for SA in sa-andesretail-web sa-perfil-netadmin sa-perfil-developer sa-perfil-auditor; do
   gcloud iam service-accounts delete "${SA}@${PROJECT_ID}.iam.gserviceaccount.com" --project="${PROJECT_ID}" --quiet || true
 done

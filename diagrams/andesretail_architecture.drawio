@@ -6,7 +6,7 @@
         <mxCell id="1" parent="0" />
 
         <!-- Proyecto GCP -->
-        <mxCell id="proj_box" value="Google Cloud Platform — Proyecto: andesretail-prod (Región: us-central1)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fillColor=#F8FAFC;strokeColor=#4285F4;strokeWidth=2;fontStyle=1;fontSize=13;fontColor=#1E3A8A;" vertex="1" parent="1">
+        <mxCell id="proj_box" value="Google Cloud Platform | Proyecto: project-6cbcc010-facf-444e-a88 (Región: us-central1)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=8;fillColor=#F8FAFC;strokeColor=#4285F4;strokeWidth=2;fontStyle=1;fontSize=13;fontColor=#1E3A8A;" vertex="1" parent="1">
           <mxGeometry x="220" y="30" width="1140" height="780" as="geometry" />
         </mxCell>
 
@@ -49,7 +49,7 @@
         </mxCell>
 
         <!-- MIG -->
-        <mxCell id="mig_box" value="Compute Engine · Managed Instance Group (mig-andesretail-web) | Autoescalado CPU &gt; 70% (Min 2 — Max 6)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fillColor=#FFFFFF;strokeColor=#4285F4;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#1D4ED8;" vertex="1" parent="1">
+        <mxCell id="mig_box" value="Compute Engine · Managed Instance Group (mig-andesretail-web) | Autoescalado CPU &gt; 70% (Min 2, Max 6)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fillColor=#FFFFFF;strokeColor=#4285F4;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#1D4ED8;" vertex="1" parent="1">
           <mxGeometry x="445" y="295" width="570" height="190" as="geometry" />
         </mxCell>
 

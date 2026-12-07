@@ -14,7 +14,7 @@ fi
 
 LB_IP="${1:-$(gcloud compute forwarding-rules describe fr-andesretail-http --global --format='value(IPAddress)' --project="${PROJECT_ID}")}"
 CONCURRENCY="${CONCURRENCY:-24}"
-DURATION_SEC="${DURATION_SEC:-210}"
+DURATION_SEC="${DURATION_SEC:-300}"
 
 echo "==> Iniciando prueba de estrés contra http://${LB_IP}/stress?n=25000"
 echo "==> Concurrencia: ${CONCURRENCY} hilos | Duración: ${DURATION_SEC} segundos"
@@ -23,7 +23,7 @@ echo "==> Observa el aumento de instancias en GCP Console -> Compute Engine -> I
 END_TIME=$((SECONDS + DURATION_SEC))
 worker() {
   while [ $SECONDS -lt $END_TIME ]; do
-    curl -s -o /dev/null "http://${LB_IP}/stress?n=25000" || true
+    curl -s --connect-timeout 5 --max-time 25 -o /dev/null "http://${LB_IP}/stress?n=25000" || true
   done
 }
 

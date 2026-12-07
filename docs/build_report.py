@@ -630,7 +630,7 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
     <p>El grupo regional <code>mig-andesretail-web</code> mantiene un mínimo de dos réplicas activas repartidas entre zonas distintas de <code>us-central1</code> y escala automáticamente hasta seis instancias cuando la utilización promedio de CPU excede el umbral del 70 %, aplicando un periodo de estabilización de 90 segundos para evitar oscilaciones rápidas (Google Cloud, 2026a). Frente al grupo opera un balanceador externo HTTP(S) compuesto por la verificación de estado <code>hc-andesretail-http</code>, el servicio backend <code>bs-andesretail-web</code>, el mapa de URL <code>urlmap-andesretail</code> y la regla de reenvío global <code>fr-andesretail-http</code>.</p>
 
     <h2>Persistencia Gestionada y Copias de Seguridad</h2>
-    <p>La base de datos relacional <code>sql-andesretail-prod</code> ejecuta MySQL 8.0 en modo exclusivamente privado (<code>--no-assign-ip</code>), cifrada en reposo mediante AES-256 (Google Cloud, 2026d). La aplicación web se conecta a la base de datos <code>andesretail_db</code> usando el usuario dedicado <code>andes_app</code> y consulta en tiempo real la tabla de catálogo <code>products</code>. La instancia conserva copias de seguridad automáticas programadas diariamente a las 03:00 horas junto con <em>binary logging</em> habilitado para restauración puntual. De forma complementaria, el depósito <code>andesretail-assets-&lt;PROJECT_ID&gt;</code> en Cloud Storage almacena los artefactos de despliegue y activos estáticos bajo control uniforme de acceso (<em>Uniform Bucket-Level Access</em>) y versionado activo.</p>
+    <p>La base de datos relacional <code>sql-andesretail-prod</code> ejecuta MySQL 8.0 en modo exclusivamente privado (<code>--no-assign-ip</code>), cifrada en reposo mediante AES-256 (Google Cloud, 2026d). La aplicación web se conecta a la base de datos <code>andesretail_db</code> usando el usuario dedicado <code>andes_app</code> y consulta en tiempo real la tabla de catálogo <code>products</code>. La instancia conserva copias de seguridad automáticas programadas diariamente a las 03:00 horas junto con <em>binary logging</em> habilitado para restauración puntual. De forma complementaria, el depósito <code>andesretail-assets-project-6cbcc010-facf-444e-a88</code> en Cloud Storage almacena los artefactos de despliegue y activos estáticos bajo control uniforme de acceso (<em>Uniform Bucket-Level Access</em>) y versionado activo.</p>
 
     <h2>Paneles y Alertas en Cloud Monitoring</h2>
     <p>La observabilidad operativa se articula mediante un tablero personalizado (<code>monitoring/dashboard.json</code>) que reúne en una sola vista la utilización de CPU del MIG frente al límite de 70 %, el número de réplicas activas del grupo, las solicitudes y latencia del balanceador, y la carga y conexiones de Cloud SQL (Google Cloud, 2026b). Sobre esta telemetría operan una comprobación de disponibilidad (<em>Uptime Check</em>) cada 60 segundos contra <code>/health</code> y dos políticas de alerta vinculadas a notificación por correo electrónico: saturación de CPU superior al 70 % sostenida durante 2 minutos (<code>alert_cpu_high.json</code>) y caída de capacidad por debajo de dos instancias activas (<code>alert_instance_down.json</code>).</p>
@@ -695,14 +695,14 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
         <tbody>
           <tr>
             <td>Compute Engine (MIG)</td>
-            <td>2 × <code>e2-standard-2</code> (730 h, 10 GiB SSD)</td>
+            <td>2 × <code>e2-standard-2</code> (730 h, 10 GiB Balanced persistent disk)</td>
             <td>$99,84</td>
             <td>$63,64</td>
             <td>Resource-based CUD 1 año (-36,3 % en carga base continua) y escalado en picos</td>
           </tr>
           <tr>
             <td>Compute Engine (Dev/QA)</td>
-            <td>1 × <code>e2-medium</code> (10 GiB SSD)</td>
+            <td>1 × <code>e2-medium</code> (10 GiB Balanced persistent disk)</td>
             <td>$25,46<br/>(730 h)</td>
             <td>$9,04<br/>(240 h)</td>
             <td>Programación de encendido 240 h/mes (8 h diarias en pruebas, -64,5 %)</td>

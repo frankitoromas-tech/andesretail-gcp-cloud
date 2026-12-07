@@ -88,7 +88,7 @@ ARCH_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 980" wid
   <!-- Managed Instance Group -->
   <rect x="570" y="316" width="646" height="290" rx="6" fill="#FFFFFF" stroke="#1A73E8" stroke-width="1.8"/>
   <text x="588" y="342" fill="#1A73E8" font-size="15.5" font-weight="700">Compute Engine · Managed Instance Group (mig-andesretail-web)</text>
-  <text x="588" y="364" fill="#334155" font-size="13.5">Plantilla: tpl-andesretail-web-v1 (Debian 12) · Autoescalado: Min 2, Max 6 · Umbral CPU &gt; 70% · Cool-down 60s</text>
+  <text x="588" y="364" fill="#334155" font-size="13.5">Plantilla: tpl-andesretail-web-v1 (Debian 12) · Autoescalado: Min 2, Max 6 · Umbral CPU &gt; 70% · Cool-down 90s</text>
 
   <!-- Zona A -->
   <rect x="588" y="384" width="190" height="202" rx="5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="5,4"/>

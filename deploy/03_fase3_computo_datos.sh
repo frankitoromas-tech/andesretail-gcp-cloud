@@ -19,59 +19,112 @@ printf '{"store":"AndesRetail S.A.","campaign":"Cyber Days","region":"%s"}\n' "$
 gcloud storage cp /tmp/andes_banner.json "gs://${BUCKET_NAME}/static/catalog_meta.json" --quiet
 rm -f /tmp/andes_banner.json
 
+retry_iam() {
+  # Consistencia eventual de IAM tras crear una Service Account nueva
+  local i
+  for i in 1 2 3 4 5; do
+    if "$@" >/dev/null; then
+      return 0
+    fi
+    if [[ "${i}" -lt 5 ]]; then
+      sleep 3
+    fi
+  done
+  return 1
+}
+
 echo "==> [Fase 3.2] Creando Service Account de aplicación con mínimo privilegio (${SA_WEB_NAME})"
 gcloud iam service-accounts create "${SA_WEB_NAME}" \
   --display-name="AndesRetail Web App Service Account" \
   --project="${PROJECT_ID}" --quiet || true
 
 for ROLE in roles/logging.logWriter roles/monitoring.metricWriter; do
-  gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+  retry_iam gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
     --member="serviceAccount:${SA_WEB_EMAIL}" \
-    --role="${ROLE}" --quiet >/dev/null
+    --role="${ROLE}" --quiet || {
+      echo "ERROR: No se pudo asignar ${ROLE} a ${SA_WEB_EMAIL} tras 5 intentos."
+      exit 1
+    }
 done
 
 # Principio de mínimo privilegio: acceso de lectura limitado solo al bucket del proyecto
-gcloud storage buckets add-iam-policy-binding "gs://${BUCKET_NAME}" \
+retry_iam gcloud storage buckets add-iam-policy-binding "gs://${BUCKET_NAME}" \
   --member="serviceAccount:${SA_WEB_EMAIL}" \
-  --role="roles/storage.objectViewer" --quiet >/dev/null
+  --role="roles/storage.objectViewer" --quiet || {
+    echo "ERROR: No se pudo asignar roles/storage.objectViewer sobre gs://${BUCKET_NAME} a ${SA_WEB_EMAIL} tras 5 intentos."
+    exit 1
+  }
 
 echo "==> [Fase 3.3] Configurando Private Service Access y Cloud SQL (IP Privada, Backups 03:00)"
-gcloud compute addresses create "peering-andesretail-sql" \
-  --global \
-  --purpose=VPC_PEERING \
-  --prefix-length=16 \
-  --network="${VPC_NAME}" \
-  --project="${PROJECT_ID}" --quiet || true
+if ! gcloud compute addresses describe "peering-andesretail-sql" \
+  --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  gcloud compute addresses create "peering-andesretail-sql" \
+    --global \
+    --purpose=VPC_PEERING \
+    --prefix-length=16 \
+    --network="${VPC_NAME}" \
+    --project="${PROJECT_ID}" --quiet
+fi
 
-gcloud services vpc-peerings connect \
+EXISTING_PEERING_RANGES=$(gcloud services vpc-peerings list \
+  --network="${VPC_NAME}" \
   --service=servicenetworking.googleapis.com \
-  --ranges="peering-andesretail-sql" \
-  --network="${VPC_NAME}" \
-  --project="${PROJECT_ID}" --quiet || true
+  --project="${PROJECT_ID}" \
+  --format="value(reservedPeeringRanges)")
 
-gcloud sql instances create "${SQL_INSTANCE}" \
-  --database-version=MYSQL_8_0 \
-  --tier=db-f1-micro \
-  --region="${REGION}" \
-  --network="projects/${PROJECT_ID}/global/networks/${VPC_NAME}" \
-  --no-assign-ip \
-  --backup-start-time=03:00 \
-  --enable-bin-log \
-  --project="${PROJECT_ID}" --quiet || true
+if [[ -z "${EXISTING_PEERING_RANGES}" ]]; then
+  gcloud services vpc-peerings connect \
+    --service=servicenetworking.googleapis.com \
+    --ranges="peering-andesretail-sql" \
+    --network="${VPC_NAME}" \
+    --project="${PROJECT_ID}" --quiet
+elif [[ "${EXISTING_PEERING_RANGES}" != *"peering-andesretail-sql"* ]]; then
+  gcloud services vpc-peerings update \
+    --service=servicenetworking.googleapis.com \
+    --ranges="${EXISTING_PEERING_RANGES//;/,},peering-andesretail-sql" \
+    --network="${VPC_NAME}" \
+    --project="${PROJECT_ID}" --quiet --force
+fi
 
-gcloud sql databases create "${DB_NAME}" \
-  --instance="${SQL_INSTANCE}" \
-  --project="${PROJECT_ID}" --quiet || true
+if ! gcloud sql instances describe "${SQL_INSTANCE}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  gcloud sql instances create "${SQL_INSTANCE}" \
+    --database-version=MYSQL_8_0 \
+    --tier=db-f1-micro \
+    --region="${REGION}" \
+    --network="projects/${PROJECT_ID}/global/networks/${VPC_NAME}" \
+    --no-assign-ip \
+    --backup-start-time=03:00 \
+    --enable-bin-log \
+    --project="${PROJECT_ID}" --quiet
+else
+  echo "    -> Instancia Cloud SQL ${SQL_INSTANCE} ya existe, reutilizando."
+fi
 
-gcloud sql users create "${DB_USER}" \
-  --instance="${SQL_INSTANCE}" \
-  --host="%" \
-  --password="${DB_PASS}" \
-  --project="${PROJECT_ID}" --quiet || true
+if ! gcloud sql databases describe "${DB_NAME}" \
+  --instance="${SQL_INSTANCE}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  gcloud sql databases create "${DB_NAME}" \
+    --instance="${SQL_INSTANCE}" \
+    --project="${PROJECT_ID}" --quiet
+fi
+
+if ! gcloud sql users describe "${DB_USER}" --host="%" \
+  --instance="${SQL_INSTANCE}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  gcloud sql users create "${DB_USER}" \
+    --instance="${SQL_INSTANCE}" \
+    --host="%" \
+    --password="${DB_PASS}" \
+    --project="${PROJECT_ID}" --quiet
+fi
 
 SQL_PRIVATE_IP=$(gcloud sql instances describe "${SQL_INSTANCE}" \
   --project="${PROJECT_ID}" \
-  --format="value(ipAddresses[0].ipAddress)")
+  --format="value(ipAddresses.filter('type=PRIVATE').slice(0,1).firstof(ipAddress))")
+
+if [[ -z "${SQL_PRIVATE_IP}" ]]; then
+  SQL_PRIVATE_IP=$(gcloud sql instances describe "${SQL_INSTANCE}" \
+    --project="${PROJECT_ID}" \
+    --format="value(ipAddresses[0].ipAddress)")
+fi
 
 if [[ -z "${SQL_PRIVATE_IP}" ]]; then
   echo "ERROR: No se pudo obtener la IP privada de Cloud SQL (${SQL_INSTANCE})."
@@ -88,12 +141,18 @@ cat > "${STARTUP_FILE}" << EOF
 set -euo pipefail
 
 # Reintentos ante convergencia inicial de Cloud NAT en VMs sin IP pública
+APT_OK=0
 for i in 1 2 3 4 5; do
   if apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-pymysql curl; then
+    APT_OK=1
     break
   fi
   sleep 5
 done
+if [[ "\${APT_OK}" -ne 1 ]]; then
+  echo "ERROR: apt-get falló tras 5 intentos (revisar Cloud NAT / DNS)." >&2
+  exit 1
+fi
 
 mkdir -p /opt/andesretail
 TOKEN=\$(curl -s -f -H "Metadata-Flavor: Google" "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token" | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
@@ -161,7 +220,7 @@ gcloud compute instance-groups managed create "mig-andesretail-web" \
   --region="${REGION}" \
   --zones="${REGION}-a,${REGION}-b,${REGION}-c" \
   --health-check="hc-andesretail-http" \
-  --initial-delay=120 \
+  --initial-delay=180 \
   --project="${PROJECT_ID}" --quiet || true
 
 gcloud compute instance-groups managed set-named-ports "mig-andesretail-web" \
