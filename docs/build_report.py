@@ -414,7 +414,7 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
         </tr>
         <tr>
           <td class="lbl">Correos UTP:</td>
-          <td class="val"><code>U23243651@utp.edu.pe</code><br/><code>U22241033@utp.edu.pe</code></td>
+          <td class="val"><code>U23243651@utp.edu.pe</code><br/><code>U22241033@utp.edu.pe</code><br/><code>U24263245@utp.edu.pe</code></td>
           <td class="lbl">Modalidad:</td>
           <td class="val">Grupal (3 integrantes)</td>
         </tr>
@@ -428,7 +428,7 @@ def build_html(utp_b64: str, arch_b64: str, sec_b64: str, page_map: dict) -> str
     <div class="tp-author-note">
       <h3>Nota del Autor</h3>
       <p>Informe técnico elaborado en modalidad grupal (3 integrantes) por Frank Emiliano Vargas Huamán (código <code>U23243651</code>), Maricielo Yuriko Caballero Tirado (código <code>U22241033</code>) y Josue Fernando Ccama Tacanahui (código <code>U24263245</code>), estudiantes de la carrera de Ingeniería de Sistemas e Informática en la Universidad Tecnológica del Perú, como trabajo integrador final del curso de Servicios Cloud (Sección 43638). Los scripts declarativos de infraestructura por fases, el servicio web de demostración y las definiciones de monitoreo residen en el repositorio del proyecto <code>andesretail-gcp-cloud</code>.</p>
-      <p>Correspondencia académica: <code>U23243651@utp.edu.pe</code>, <code>U22241033@utp.edu.pe</code>.</p>
+      <p>Correspondencia académica: <code>U23243651@utp.edu.pe</code>, <code>U22241033@utp.edu.pe</code>, <code>U24263245@utp.edu.pe</code>.</p>
     </div>
   </section>
 

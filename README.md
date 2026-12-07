@@ -8,7 +8,7 @@ Proyecto integrador de migración y modernización de infraestructura *On-Premis
 | **Curso** | Servicios Cloud |
 | **Sección** | 43638 — Virtual en vivo |
 | **Docente** | Christian Alonso Vega Cervantes |
-| **Estudiantes** | Frank Emiliano Vargas Huamán (`U23243651` · `U23243651@utp.edu.pe`)<br>Maricielo Yuriko Caballero Tirado (`U22241033` · `U22241033@utp.edu.pe`)<br>Josue Fernando Ccama Tacanahui (`U24263245`) |
+| **Estudiantes** | Frank Emiliano Vargas Huamán (`U23243651` · `U23243651@utp.edu.pe`)<br>Maricielo Yuriko Caballero Tirado (`U22241033` · `U22241033@utp.edu.pe`)<br>Josue Fernando Ccama Tacanahui (`U24263245` · `U24263245@utp.edu.pe`) |
 | **Modalidad** | Grupal (3 integrantes) |
 
 ---
