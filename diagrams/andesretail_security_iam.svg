@@ -1,139 +1,123 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" width="1600" height="720" font-family="'Carlito', 'Fira Sans', 'DejaVu Sans', sans-serif">
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="835" viewBox="0 0 1640 835" role="img" aria-labelledby="title description" font-family="Carlito">
+  <title id="title">Seguridad de red y Cloud IAM de AndesRetail</title>
+  <desc id="description">Las reglas de entrada controlan el acceso web y SSH. Tres roles personalizados y la cuenta de ejecución delimitan los permisos de administración y operación.</desc>
   <defs>
-    <marker id="arr-allow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#188038"/>
+    <marker id="arrow-http" viewBox="0 0 9 8" refX="9" refY="4" markerWidth="9" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0,0 L 9,4 L 0,8 Z" fill="#1B3152" />
     </marker>
-    <marker id="arr-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C5221F"/>
+    <marker id="arrow-service" viewBox="0 0 9 8" refX="9" refY="4" markerWidth="9" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0,0 L 9,4 L 0,8 Z" fill="#166534" />
     </marker>
-    <marker id="arr-iam" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1A73E8"/>
+    <marker id="arrow-iap" viewBox="0 0 9 8" refX="9" refY="4" markerWidth="9" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 0,0 L 9,4 L 0,8 Z" fill="#9E3413" />
     </marker>
   </defs>
-
-  <rect width="1600" height="720" fill="#FFFFFF"/>
-
-  <!-- Panel Izquierdo: Matriz de Firewall Zero-Trust -->
-  <rect x="24" y="20" width="760" height="680" rx="6" fill="#FFFFFF" stroke="#475569" stroke-width="1.8"/>
-  <rect x="24" y="20" width="760" height="36" rx="2" fill="#1E293B"/>
-  <text x="44" y="44" fill="#FFFFFF" font-size="15.5" font-weight="700">A. Seguridad Perimetral: Reglas de Firewall VPC (vpc-andesretail-prod)</text>
-
-  <!-- Origen 1: Internet LB/HC -->
-  <rect x="48" y="90" width="230" height="128" rx="5" fill="#F2FBF5" stroke="#188038" stroke-width="1.6"/>
-  <text x="163" y="118" fill="#137333" font-size="14.5" font-weight="700" text-anchor="middle">Load Balancer y Health Check</text>
-  <text x="163" y="144" fill="#0F172A" font-size="13" font-family="'Fira Code', monospace" text-anchor="middle">130.211.0.0/22</text>
-  <text x="163" y="164" fill="#0F172A" font-size="13" font-family="'Fira Code', monospace" text-anchor="middle">35.191.0.0/16</text>
-  <text x="163" y="192" fill="#188038" font-size="13" font-weight="700" text-anchor="middle">Prioridad 900 · ALLOW TCP:8080</text>
-
-  <!-- Origen 2: IAP -->
-  <rect x="48" y="256" width="230" height="128" rx="5" fill="#FEF7E0" stroke="#B06000" stroke-width="1.6"/>
-  <text x="163" y="284" fill="#B06000" font-size="14.5" font-weight="700" text-anchor="middle">Identity-Aware Proxy (IAP)</text>
-  <text x="163" y="312" fill="#0F172A" font-size="13.5" font-family="'Fira Code', monospace" text-anchor="middle">35.235.240.0/20</text>
-  <text x="163" y="336" fill="#475569" font-size="12.5" text-anchor="middle">Requiere autenticación Cloud IAM</text>
-  <text x="163" y="362" fill="#B06000" font-size="13" font-weight="700" text-anchor="middle">Prioridad 950 · ALLOW TCP:22</text>
-
-  <!-- Origen 3: Internet SSH -->
-  <rect x="48" y="422" width="230" height="128" rx="5" fill="#FEF2F2" stroke="#C5221F" stroke-width="1.6"/>
-  <text x="163" y="450" fill="#A50E0E" font-size="14.5" font-weight="700" text-anchor="middle">Internet Público Directo</text>
-  <text x="163" y="478" fill="#0F172A" font-size="13.5" font-family="'Fira Code', monospace" text-anchor="middle">0.0.0.0/0</text>
-  <text x="163" y="502" fill="#475569" font-size="12.5" text-anchor="middle">Bloqueo explícito contra fuerza bruta</text>
-  <text x="163" y="528" fill="#C5221F" font-size="13" font-weight="700" text-anchor="middle">Prioridad 1000 · DENY TCP:22</text>
-
-  <!-- Destino VPC Subred Privada -->
-  <rect x="456" y="130" width="300" height="390" rx="6" fill="#F4F8FF" stroke="#1A73E8" stroke-width="1.8"/>
-  <text x="606" y="164" fill="#174EA6" font-size="15.5" font-weight="700" text-anchor="middle">Instancias MIG (Subred Privada)</text>
-  <text x="606" y="188" fill="#334155" font-size="13" font-family="'Fira Code', monospace" text-anchor="middle">Tag: andesretail-web</text>
-
-  <rect x="482" y="218" width="248" height="74" rx="4" fill="#FFFFFF" stroke="#188038" stroke-width="1.4"/>
-  <text x="606" y="246" fill="#0F172A" font-size="14" font-weight="700" text-anchor="middle">Servicio HTTP (:8080)</text>
-  <text x="606" y="268" fill="#188038" font-size="12.5" text-anchor="middle">Recibe solo tráfico del Load Balancer</text>
-
-  <rect x="482" y="314" width="248" height="74" rx="4" fill="#FFFFFF" stroke="#B06000" stroke-width="1.4"/>
-  <text x="606" y="342" fill="#0F172A" font-size="14" font-weight="700" text-anchor="middle">Demonio SSH (:22)</text>
-  <text x="606" y="364" fill="#B06000" font-size="12.5" text-anchor="middle">Accesible solo mediante túnel IAP</text>
-
-  <rect x="482" y="410" width="248" height="82" rx="4" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4"/>
-  <text x="606" y="438" fill="#0F172A" font-size="14" font-weight="700" text-anchor="middle">Base de Datos (:3306)</text>
-  <text x="606" y="460" fill="#475569" font-size="12.5" text-anchor="middle">Aislada en Private Service Access</text>
-  <text x="606" y="478" fill="#475569" font-size="12" text-anchor="middle">Sin dirección IP externa</text>
-
-  <!-- Regla resumen inferior izquierda -->
-  <rect x="48" y="582" width="708" height="94" rx="5" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4"/>
-  <text x="68" y="610" fill="#0F172A" font-size="14" font-weight="700">Verificación de Superficie Expuesta:</text>
-  <text x="68" y="634" fill="#334155" font-size="13">1. Ninguna VM posee IP pública externa (--no-address); la salida ocurre por nat-andesretail-prod.</text>
-  <text x="68" y="656" fill="#334155" font-size="13">2. Único punto de entrada público: IP Anycast del balanceador global fr-andesretail-http (puerto 80).</text>
-
-  <!-- Flechas Firewall -->
-  <line x1="278" y1="154" x2="450" y2="248" stroke="#188038" stroke-width="2.4" marker-end="url(#arr-allow)"/>
-  <text x="366" y="182" fill="#188038" font-size="12.5" font-weight="700" text-anchor="middle">ALLOW</text>
-
-  <line x1="278" y1="320" x2="450" y2="350" stroke="#B06000" stroke-width="2.2" stroke-dasharray="6,4" marker-end="url(#arr-allow)"/>
-  <text x="366" y="318" fill="#B06000" font-size="12.5" font-weight="700" text-anchor="middle">IAP ONLY</text>
-
-  <line x1="278" y1="486" x2="416" y2="410" stroke="#C5221F" stroke-width="2.4" marker-end="url(#arr-deny)"/>
-  <rect x="330" y="432" width="68" height="24" rx="3" fill="#FEF2F2" stroke="#C5221F" stroke-width="1.3"/>
-  <text x="364" y="449" fill="#C5221F" font-size="12" font-weight="700" text-anchor="middle">DENY</text>
-
-  <!-- Panel Derecho: Segregación de Roles en Cloud IAM -->
-  <rect x="816" y="20" width="760" height="680" rx="6" fill="#FFFFFF" stroke="#475569" stroke-width="1.8"/>
-  <rect x="816" y="20" width="760" height="36" rx="2" fill="#1E293B"/>
-  <text x="836" y="44" fill="#FFFFFF" font-size="15.5" font-weight="700">B. Gobierno de Acceso: Roles Personalizados en Cloud IAM (Mínimo Privilegio)</text>
-
-  <!-- Identidades -->
-  <rect x="840" y="88" width="320" height="122" rx="5" fill="#FFFFFF" stroke="#1A73E8" stroke-width="1.6"/>
-  <text x="858" y="114" fill="#1A73E8" font-size="14.5" font-weight="700">1. Administrador de Red</text>
-  <text x="858" y="136" fill="#0F172A" font-size="12.5" font-family="'Fira Code', monospace">SA: sa-perfil-netadmin</text>
-  <text x="858" y="156" fill="#0F172A" font-size="12.5" font-family="'Fira Code', monospace">Rol: andesretailNetworkAdmin</text>
-  <text x="858" y="182" fill="#475569" font-size="12.5">Permisos: VPC, Subredes, Firewall, Routers</text>
-  <text x="858" y="200" fill="#C5221F" font-size="12" font-weight="700">Bloqueado: Datos Cloud SQL y Storage</text>
-
-  <rect x="840" y="228" width="320" height="122" rx="5" fill="#FFFFFF" stroke="#188038" stroke-width="1.6"/>
-  <text x="858" y="254" fill="#188038" font-size="14.5" font-weight="700">2. Desarrollador</text>
-  <text x="858" y="276" fill="#0F172A" font-size="12.5" font-family="'Fira Code', monospace">SA: sa-perfil-developer</text>
-  <text x="858" y="296" fill="#0F172A" font-size="12.5" font-family="'Fira Code', monospace">Rol: andesretailDeveloper</text>
-  <text x="858" y="322" fill="#475569" font-size="12.5">Permisos: Instancias/MIG y Storage Objects</text>
-  <text x="858" y="340" fill="#C5221F" font-size="12" font-weight="700">Bloqueado: Cambio de IAM y Firewall</text>
-
-  <rect x="840" y="368" width="320" height="122" rx="5" fill="#FFFFFF" stroke="#B06000" stroke-width="1.6"/>
-  <text x="858" y="394" fill="#B06000" font-size="14.5" font-weight="700">3. Auditor</text>
-  <text x="858" y="416" fill="#0F172A" font-size="12.5" font-family="'Fira Code', monospace">SA: sa-perfil-auditor</text>
-  <text x="858" y="436" fill="#0F172A" font-size="12.5" font-family="'Fira Code', monospace">Rol: andesretailAuditor</text>
-  <text x="858" y="462" fill="#475569" font-size="12.5">Permisos: Solo lectura de Logs y Métricas</text>
-  <text x="858" y="480" fill="#C5221F" font-size="12" font-weight="700">Bloqueado: Toda acción de escritura</text>
-
-  <rect x="840" y="508" width="320" height="122" rx="5" fill="#F8FAFC" stroke="#475569" stroke-width="1.6"/>
-  <text x="858" y="534" fill="#0F172A" font-size="14.5" font-weight="700">4. Service Account Cómputo</text>
-  <text x="858" y="556" fill="#0F172A" font-size="12.5" font-family="'Fira Code', monospace">SA: sa-andesretail-web</text>
-  <text x="858" y="582" fill="#475569" font-size="12.5">Roles: logWriter, metricWriter,</text>
-  <text x="858" y="600" fill="#475569" font-size="12.5">       storage.objectViewer</text>
-  <text x="858" y="618" fill="#188038" font-size="12" font-weight="700">Cero roles Owner / Editor en VMs</text>
-
-  <!-- Recursos Destino IAM -->
-  <rect x="1254" y="100" width="294" height="106" rx="5" fill="#F4F8FF" stroke="#1A73E8" stroke-width="1.5"/>
-  <text x="1401" y="138" fill="#0F172A" font-size="14.5" font-weight="700" text-anchor="middle">Red VPC y Firewall</text>
-  <text x="1401" y="162" fill="#475569" font-size="12.5" text-anchor="middle">Subredes, Cloud NAT, Peering</text>
-  <text x="1401" y="182" fill="#1A73E8" font-size="12" font-family="'Fira Code', monospace" text-anchor="middle">compute.networks / firewalls</text>
-
-  <rect x="1254" y="238" width="294" height="106" rx="5" fill="#F2FBF5" stroke="#188038" stroke-width="1.5"/>
-  <text x="1401" y="276" fill="#0F172A" font-size="14.5" font-weight="700" text-anchor="middle">Compute MIG y Storage</text>
-  <text x="1401" y="300" fill="#475569" font-size="12.5" text-anchor="middle">Artefactos y estado de réplicas</text>
-  <text x="1401" y="320" fill="#188038" font-size="12" font-family="'Fira Code', monospace" text-anchor="middle">storage.objects / instances</text>
-
-  <rect x="1254" y="376" width="294" height="106" rx="5" fill="#FEF7E0" stroke="#B06000" stroke-width="1.5"/>
-  <text x="1401" y="414" fill="#0F172A" font-size="14.5" font-weight="700" text-anchor="middle">Cloud Monitoring y Logging</text>
-  <text x="1401" y="438" fill="#475569" font-size="12.5" text-anchor="middle">Paneles, alertas y auditoría</text>
-  <text x="1401" y="458" fill="#B06000" font-size="12" font-family="'Fira Code', monospace" text-anchor="middle">monitoring / logging.viewer</text>
-
-  <rect x="1254" y="514" width="294" height="106" rx="5" fill="#F8FAFC" stroke="#475569" stroke-width="1.5"/>
-  <text x="1401" y="552" fill="#0F172A" font-size="14.5" font-weight="700" text-anchor="middle">Telemetría y Lectura App</text>
-  <text x="1401" y="576" fill="#475569" font-size="12.5" text-anchor="middle">Emisión de métricas y despliegue</text>
-  <text x="1401" y="596" fill="#334155" font-size="12" font-family="'Fira Code', monospace" text-anchor="middle">Mínimo Privilegio en Ejecución</text>
-
-  <!-- Flechas IAM -->
-  <line x1="1160" y1="150" x2="1248" y2="150" stroke="#1A73E8" stroke-width="2.2" marker-end="url(#arr-iam)"/>
-  <line x1="1160" y1="290" x2="1248" y2="290" stroke="#188038" stroke-width="2.2" marker-end="url(#arr-allow)"/>
-  <line x1="1160" y1="430" x2="1248" y2="430" stroke="#B06000" stroke-width="2.2" marker-end="url(#arr-iam)"/>
-  <line x1="1160" y1="568" x2="1248" y2="568" stroke="#475569" stroke-width="2.2" marker-end="url(#arr-iam)"/>
-
-  <text x="1196" y="676" fill="#475569" font-size="12.5" text-anchor="middle">Segregación de funciones operativas entre perfiles del equipo y cuenta de servicio</text>
+  <rect width="1640" height="835" fill="#F7F6F2" />
+  <text x="44" y="47" font-size="16" fill="#9E3413" font-family="Carlito" font-weight="700">ANDESRETAIL  /  CONTROLES DE PRODUCCIÓN</text>
+  <text x="42" y="99" font-size="50" fill="#1B3152" font-family="Caladea">Seguridad de red e IAM</text>
+  <text x="1160" y="48" font-size="14" fill="#45566D" font-family="Carlito" font-weight="700">PROYECTO GOOGLE CLOUD</text>
+  <text x="1160" y="72" font-size="16" fill="#1B3152" font-family="Fira Code">project-6cbcc010-facf-444e-a88</text>
+  <text x="1160" y="99" font-size="17" fill="#1B3152" font-family="Carlito" font-weight="700">Región  us-central1</text>
+  <polyline points="44,125 1596,125" fill="none" stroke="#CFD6DE" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <g id="network">
+    <rect x="44" y="154" width="744" height="607" rx="10" fill="#FFFFFF" stroke="#CFD6DE" />
+    <text x="64" y="196" font-size="31" fill="#1B3152" font-family="Carlito" font-weight="700">Firewall VPC</text>
+    <text x="64" y="221" font-size="16" fill="#1B3152" font-family="Fira Code">vpc-andesretail-prod</text>
+    <text x="64" y="253" font-size="14" fill="#45566D" font-family="Carlito" font-weight="700">ORIGEN Y REGLA DE ENTRADA</text>
+    <text x="548" y="253" font-size="14" fill="#45566D" font-family="Carlito" font-weight="700">DESTINO</text>
+    <g id="rule-900">
+      <rect x="64" y="267" width="421" height="106" rx="8" fill="#F8FAFC" stroke="#CFD6DE" />
+      <text x="80" y="293" font-size="21" fill="#1B3152" font-family="Carlito" font-weight="700">Balanceador y health check</text>
+      <text x="80" y="315" font-size="15" fill="#1B3152" font-family="Fira Code">fw-andesretail-allow-lb-hc</text>
+      <text x="80" y="337" font-size="15" fill="#1B3152" font-family="Fira Code">130.211.0.0/22 · 35.191.0.0/16</text>
+      <text x="80" y="359" font-size="16" fill="#166534" font-family="Carlito" font-weight="700">ALLOW tcp:8080 · prioridad 900</text>
+    </g>
+    <g id="target-900">
+      <rect x="548" y="278" width="220" height="84" rx="8" fill="#EEF5EF" stroke="#CFD6DE" />
+      <text x="564" y="303" font-size="19" fill="#1B3152" font-family="Carlito" font-weight="700">Servicio web</text>
+      <text x="564" y="325" font-size="16" fill="#1B3152" font-family="Carlito">HTTP y sondeos</text>
+      <text x="564" y="347" font-size="14" fill="#166534" font-family="Carlito">MIG · andesretail-web</text>
+    </g>
+    <g id="rule-950">
+      <rect x="64" y="384" width="421" height="106" rx="8" fill="#F8FAFC" stroke="#CFD6DE" />
+      <text x="80" y="410" font-size="21" fill="#1B3152" font-family="Carlito" font-weight="700">Identity-Aware Proxy (IAP)</text>
+      <text x="80" y="432" font-size="15" fill="#1B3152" font-family="Fira Code">fw-andesretail-allow-iap-ssh</text>
+      <text x="80" y="454" font-size="15" fill="#1B3152" font-family="Fira Code">35.235.240.0/20</text>
+      <text x="80" y="476" font-size="16" fill="#166534" font-family="Carlito" font-weight="700">ALLOW tcp:22 · prioridad 950</text>
+    </g>
+    <g id="target-950">
+      <rect x="548" y="395" width="220" height="84" rx="8" fill="#EEF5EF" stroke="#CFD6DE" />
+      <text x="564" y="420" font-size="19" fill="#1B3152" font-family="Carlito" font-weight="700">SSH de administración</text>
+      <text x="564" y="442" font-size="16" fill="#1B3152" font-family="Carlito">Vía IAP con Cloud IAM</text>
+      <text x="564" y="464" font-size="14" fill="#166534" font-family="Carlito">MIG · andesretail-web</text>
+    </g>
+    <g id="rule-1000">
+      <rect x="64" y="501" width="421" height="106" rx="8" fill="#F9F0EB" stroke="#CFD6DE" />
+      <text x="80" y="527" font-size="21" fill="#1B3152" font-family="Carlito" font-weight="700">SSH directo desde Internet</text>
+      <text x="80" y="549" font-size="15" fill="#1B3152" font-family="Fira Code">fw-andesretail-deny-ssh-internet</text>
+      <text x="80" y="571" font-size="15" fill="#1B3152" font-family="Fira Code">0.0.0.0/0</text>
+      <text x="80" y="593" font-size="16" fill="#9E3413" font-family="Carlito" font-weight="700">DENY tcp:22 · prioridad 1000</text>
+    </g>
+    <text x="548" y="550" font-size="19" fill="#9E3413" font-family="Carlito" font-weight="700">SSH directo bloqueado</text>
+    <text x="548" y="575" font-size="16" fill="#45566D" font-family="Carlito">Toda la VPC</text>
+    <text x="64" y="665" font-size="22" fill="#1B3152" font-family="Carlito" font-weight="700">Superficie pública</text>
+    <text x="64" y="695" font-size="16" fill="#1B3152" font-family="Carlito">Entrada web  136.81.11.13:80 · fr-andesretail-http</text>
+    <text x="64" y="725" font-size="16" fill="#45566D" font-family="Carlito">VMs con IP privada (--no-address) · salida por nat-andesretail-prod</text>
+  </g>
+  <polyline points="485,320 548,320" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-service)" />
+  <polyline points="485,437 548,437" fill="none" stroke="#9E3413" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-iap)" />
+  <polyline points="485,554 533,554" fill="none" stroke="#9E3413" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="533,545 533,563" fill="none" stroke="#9E3413" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="64,632 768,632" fill="none" stroke="#CFD6DE" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <g id="iam">
+    <rect x="810" y="154" width="786" height="607" rx="10" fill="#FFFFFF" stroke="#CFD6DE" />
+    <text x="830" y="196" font-size="31" fill="#1B3152" font-family="Carlito" font-weight="700">Cloud IAM</text>
+    <text x="830" y="221" font-size="17" fill="#1B3152" font-family="Carlito">Mínimo privilegio · 3 roles personalizados en etapa GA</text>
+    <text x="830" y="253" font-size="14" fill="#45566D" font-family="Carlito" font-weight="700">CUENTA DE SERVICIO Y ROL</text>
+    <text x="1187" y="253" font-size="14" fill="#45566D" font-family="Carlito" font-weight="700">ALCANCE DE LOS PERMISOS</text>
+    <g id="profile-0">
+      <rect x="830" y="267" width="746" height="106" rx="8" fill="#EEF2F6" stroke="#CFD6DE" />
+      <text x="846" y="293" font-size="22" fill="#1B3152" font-family="Carlito" font-weight="700">Administración de red</text>
+      <text x="846" y="317" font-size="15" fill="#1B3152" font-family="Fira Code">sa-perfil-netadmin</text>
+      <text x="846" y="340" font-size="15" fill="#1B3152" font-family="Fira Code">andesretailNetworkAdmin</text>
+      <text x="1187" y="293" font-size="16" fill="#166534" font-family="Carlito" font-weight="700">GA · 16 permisos</text>
+      <text x="1187" y="320" font-size="16" fill="#1B3152" font-family="Carlito">VPC, subredes, firewall y Cloud Router</text>
+      <text x="1187" y="343" font-size="16" fill="#1B3152" font-family="Carlito">Configuración de red y Cloud NAT</text>
+    </g>
+    <g id="profile-1">
+      <rect x="830" y="384" width="746" height="106" rx="8" fill="#FFFFFF" stroke="#CFD6DE" />
+      <text x="846" y="410" font-size="22" fill="#1B3152" font-family="Carlito" font-weight="700">Desarrollo</text>
+      <text x="846" y="434" font-size="15" fill="#1B3152" font-family="Fira Code">sa-perfil-developer</text>
+      <text x="846" y="457" font-size="15" fill="#1B3152" font-family="Fira Code">andesretailDeveloper</text>
+      <text x="1187" y="410" font-size="16" fill="#166534" font-family="Carlito" font-weight="700">GA · 13 permisos</text>
+      <text x="1187" y="437" font-size="16" fill="#1B3152" font-family="Carlito">Consulta de instancias, plantillas y gestión del MIG</text>
+      <text x="1187" y="460" font-size="16" fill="#1B3152" font-family="Carlito">Lectura, creación y eliminación de objetos</text>
+    </g>
+    <g id="profile-2">
+      <rect x="830" y="501" width="746" height="106" rx="8" fill="#EEF2F6" stroke="#CFD6DE" />
+      <text x="846" y="527" font-size="22" fill="#1B3152" font-family="Carlito" font-weight="700">Auditoría</text>
+      <text x="846" y="551" font-size="15" fill="#1B3152" font-family="Fira Code">sa-perfil-auditor</text>
+      <text x="846" y="574" font-size="15" fill="#1B3152" font-family="Fira Code">andesretailAuditor</text>
+      <text x="1187" y="527" font-size="16" fill="#166534" font-family="Carlito" font-weight="700">GA · 13 permisos</text>
+      <text x="1187" y="554" font-size="16" fill="#1B3152" font-family="Carlito">Lectura de configuración, registros y métricas</text>
+      <text x="1187" y="577" font-size="16" fill="#1B3152" font-family="Carlito">Consulta de roles y políticas IAM</text>
+    </g>
+    <g id="runtime">
+      <rect x="830" y="618" width="746" height="118" rx="8" fill="#EEF2F6" stroke="#CFD6DE" />
+      <text x="846" y="648" font-size="22" fill="#1B3152" font-family="Carlito" font-weight="700">Cuenta de ejecución del MIG</text>
+      <text x="846" y="673" font-size="15" fill="#1B3152" font-family="Fira Code">sa-andesretail-web</text>
+      <text x="1187" y="647" font-size="17" fill="#1B3152" font-family="Carlito" font-weight="700">Telemetría y lectura de artefactos</text>
+      <text x="1187" y="673" font-size="15" fill="#1B3152" font-family="Fira Code">logWriter · metricWriter</text>
+      <text x="1187" y="698" font-size="15" fill="#1B3152" font-family="Fira Code">storage.objectViewer</text>
+      <text x="1187" y="720" font-size="16" fill="#1B3152" font-family="Carlito">Alcance de lectura limitado al bucket</text>
+    </g>
+  </g>
+  <polyline points="64,801 97,801" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-service)" />
+  <text x="110" y="807" font-size="16" fill="#45566D" font-family="Carlito">Tráfico permitido</text>
+  <polyline points="297,801 330,801" fill="none" stroke="#9E3413" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-iap)" />
+  <text x="343" y="807" font-size="16" fill="#45566D" font-family="Carlito">Túnel SSH vía IAP</text>
+  <polyline points="553,801 586,801" fill="none" stroke="#9E3413" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="586,793 586,809" fill="none" stroke="#9E3413" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="600" y="807" font-size="16" fill="#45566D" font-family="Carlito">Conexión bloqueada</text>
 </svg>

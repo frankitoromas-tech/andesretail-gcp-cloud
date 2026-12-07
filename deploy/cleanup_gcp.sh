@@ -31,8 +31,10 @@ for attempt in 1 2 3 4 5; do
   if gcloud services vpc-peerings delete --service=servicenetworking.googleapis.com --network="${VPC_NAME}" --project="${PROJECT_ID}" --quiet 2>/dev/null; then
     break
   fi
-  if ! gcloud services vpc-peerings list --network="${VPC_NAME}" --service=servicenetworking.googleapis.com --project="${PROJECT_ID}" --format="value(peering)" 2>/dev/null | grep -q .; then
-    break
+  if PEER_OUT=$(gcloud services vpc-peerings list --network="${VPC_NAME}" --service=servicenetworking.googleapis.com --project="${PROJECT_ID}" --format="value(peering)" 2>/dev/null); then
+    if ! printf '%s\n' "${PEER_OUT}" | grep -q .; then
+      break
+    fi
   fi
   echo "    Esperando liberación de VPC peering tras eliminar Cloud SQL (intento ${attempt}/5)..."
   sleep 10
